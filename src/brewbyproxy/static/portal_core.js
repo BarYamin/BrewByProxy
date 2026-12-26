@@ -235,6 +235,14 @@ function connDebugRows(d) {
   return rows;
 }
 
+function setPillText(id, [word, state]) {
+  const el = document.getElementById(id);
+  const w = document.createElement('span');
+  w.className = 'pill-word';
+  w.textContent = word ? `${word} ` : '';
+  el.replaceChildren(w, document.createTextNode(state));
+}
+
 function syncConnStrip(d) {
   const bk = d.bookoo || {};
   const mini = d.mini || {};
@@ -243,17 +251,17 @@ function syncConnStrip(d) {
   const lmDot = document.getElementById('lmDot');
   document.getElementById('bkDotDetail').className = bkDot.className;
   document.getElementById('lmDotDetail').className = lmDot.className;
-  let bkPill = 'Pair scale';
   // First run: open the details so the "Pair a scale" link is visible without a click.
   if (!bk.bound_mac && !_connUserToggled) setConnDetailsOpen(true);
-  if (relRem > 0) bkPill = `${_scaleBrand} released`;
-  else if (bk.connected && bk.fresh) bkPill = `${_scaleBrand} ${bk.battery}%`;
-  else if (bk.bound_mac) bkPill = `${_scaleBrand} …`;
-  document.getElementById('bkPill').textContent = bkPill;
-  let lmPill = 'Mini standby';
-  if (mini.connected) lmPill = 'Mini';
-  else if (mini.client_subscribed || mini.advertising) lmPill = 'Mini …';
-  document.getElementById('lmPill').textContent = lmPill;
+  // [word shown on wide screens, short state always shown]; .pill-word hides on phones.
+  let bkPill = ['', 'Pair scale'];
+  if (relRem > 0) bkPill = [_scaleBrand, 'released'];
+  else if (bk.connected && bk.fresh) bkPill = [_scaleBrand, `${bk.battery}%`];
+  else if (bk.bound_mac) bkPill = [_scaleBrand, '…'];
+  let lmPill = ['Linea', 'Mini'];  // the dot carries connected / waiting / standby
+  if (!mini.connected && (mini.client_subscribed || mini.advertising)) lmPill = ['Linea', 'Mini …'];
+  setPillText('bkPill', bkPill);
+  setPillText('lmPill', lmPill);
   document.getElementById('connStrip').title =
     `${document.getElementById('bkSub').textContent} | ${document.getElementById('lmSub').textContent}`;
   const rows = connDebugRows(d);

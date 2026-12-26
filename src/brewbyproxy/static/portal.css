@@ -10,7 +10,8 @@
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
   .wrap { max-width: 560px; margin: 0 auto; }
-  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 14px; }
+  header { display: flex; flex-wrap: nowrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 14px; }
+  header h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .conn-strip {
     display: inline-flex; flex: 0 0 auto; width: auto; align-items: center; gap: 10px; padding: 5px 10px; margin: 0;
     background: var(--card); border: 1px solid var(--border); border-radius: 999px;
@@ -21,6 +22,12 @@
   .conn-pill .dot { width: 9px; height: 9px; }
   .conn-caret { color: var(--muted); font-size: 0.7rem; transition: transform 0.15s; }
   .conn-strip.open .conn-caret { transform: rotate(180deg); }
+  /* Phones: keep the pill on the title row; drop the brand words, keep dots + battery. */
+  @media (max-width: 480px) {
+    h1 { font-size: 1.05rem; }
+    .conn-strip { gap: 7px; padding: 5px 8px; }
+    .conn-strip .pill-word { display: none; }
+  }
   .conn-card { padding: 8px 16px 10px; }
   .conn-debug {
     display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; margin: 8px 0 0; padding-top: 8px;

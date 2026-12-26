@@ -1084,6 +1084,10 @@ def test_header_connection_strip_markup_and_debug_rows() -> None:
         assert html.count(f'id="{el_id}"') == 1
     assert "<h2>Connection Status</h2>" not in html
     assert "syncConnStrip(d);" in html and "restoreConnDetails();" in html
+    # Phones keep the pill on the title row: no header wrap, title truncates, brand words hide
+    css = (ws._STATIC_DIR / "portal.css").read_text(encoding="utf-8")
+    assert "flex-wrap: nowrap" in css[css.index("  header {"):css.index("}", css.index("  header {"))]
+    assert "text-overflow: ellipsis" in css and ".conn-strip .pill-word { display: none; }" in css
 
     # Every field the debug rows show must wake the SSE stream when it changes
     base = {"bookoo": {"scanning": False, "rssi": -60}, "mini": {"notify_transport": "a", "keepalive_when_off": True, "ble_debug": False}}
