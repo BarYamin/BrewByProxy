@@ -17,8 +17,53 @@
 <div class="wrap">
   <header>
     <h1 id="portalTitle">BrewByProxy</h1>
-    <span class="ver" id="ver">BrewByProxy</span>
+    <button type="button" class="conn-strip" id="connStrip" aria-expanded="false" aria-controls="connDetails"
+            title="Connection details" aria-label="Connection details" onclick="toggleConnDetails()">
+      <span class="conn-dev" id="bkDev" data-state="off">
+        <svg class="conn-ico" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 4.5h9v4.6a3.6 3.6 0 0 1-3.6 3.6h-1.8A3.6 3.6 0 0 1 7 9.1z"/><path d="M16 6h1a2 2 0 0 1 0 4h-1"/>
+          <rect x="2.75" y="14.75" width="18.5" height="5.5" rx="2"/>
+          <rect class="conn-slot" x="6.5" y="16.75" width="11" height="2.5" rx="1.25"/>
+          <rect class="conn-lvl" id="bkLvl" x="7" y="17.25" width="0" height="1.5" rx=".75"/>
+        </svg>
+        <span class="conn-badge" id="bkBadge"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5.8.8 2.2 5.6h2.3L4.1 9.2l3.7-4.9H5.5z"/></svg></span>
+      </span>
+      <span class="conn-dev" id="lmDev" data-state="off">
+        <svg class="conn-ico" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5.5 3h13"/><path d="M7.5 4.5V2.25H5.25"/>
+          <rect x="2.75" y="4.5" width="18.5" height="15.75" rx="2"/><path d="M2.75 11.25h18.5"/><path d="M8.5 7.9h7"/>
+          <path d="M10 11.25v1.6h4v-1.6"/><path d="M14 12.85h3.5"/>
+          <path class="conn-drip" d="M11.4 13.7v.4"/><path class="conn-drip d2" d="M12.6 13.7v.4"/>
+          <path d="M10.5 14.8h3v1.05a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1z"/>
+          <rect x="5.25" y="17.4" width="13.5" height="1.35" rx=".675" fill="currentColor"/>
+        </svg>
+        <span class="conn-badge" id="lmBadge"></span>
+      </span>
+    </button>
   </header>
+
+  <div class="card conn-card" id="connDetails" hidden>
+    <div class="row">
+      <span class="dot" id="bkDot"></span>
+      <div class="info">
+        <strong id="bkTitle">BOOKOO Scale</strong>
+        <div class="sub" id="bkSub">Loading...</div>
+        <a class="quick-link" id="pairShortcut" style="display:none" onclick="switchTab('scale')">Pair a BOOKOO scale →</a>
+      </div>
+    </div>
+    <div class="row">
+      <span class="dot" id="lmDot"></span>
+      <div class="info">
+        <strong id="lmTitle">Linea Mini (LMZ-BREWBYPROXY)</strong>
+        <div class="sub" id="lmSub">Loading...</div>
+      </div>
+    </div>
+    <dl class="conn-debug" id="connDebug"></dl>
+    <div class="conn-foot">
+      <span class="ver" id="ver">BrewByProxy</span>
+      <button type="button" class="chart-btn" onclick="copyConnDebug()">Copy</button>
+    </div>
+  </div>
 
   <nav class="tabs" role="tablist" aria-label="Bridge sections">
     <button class="tab-btn active" role="tab" aria-selected="true" data-tab="live" onclick="switchTab('live')">Live</button>
@@ -44,25 +89,6 @@
         <button class="primary" id="tareBtn" onclick="tareScale()">Tare</button>
         <button id="tareStartBtn" data-cap="timer" onclick="tareStartScale()" disabled>Tare + Start</button>
         <button class="danger" id="shutdownBtn" data-cap="power_off" onclick="shutdownScale()" disabled>Power Off</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>Connection Status</h2>
-      <div class="row">
-        <span class="dot" id="bkDot"></span>
-        <div class="info">
-          <strong id="bkTitle">BOOKOO Scale</strong>
-          <div class="sub" id="bkSub">Loading...</div>
-          <a class="quick-link" id="pairShortcut" style="display:none" onclick="switchTab('scale')">Pair a BOOKOO scale →</a>
-        </div>
-      </div>
-      <div class="row">
-        <span class="dot" id="lmDot"></span>
-        <div class="info">
-          <strong id="lmTitle">Linea Mini (LMZ-BREWBYPROXY)</strong>
-          <div class="sub" id="lmSub">Loading...</div>
-        </div>
       </div>
     </div>
 

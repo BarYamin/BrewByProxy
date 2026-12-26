@@ -1063,3 +1063,110 @@ async def test_brand_favicons_and_ha_brand_assets(tmp_path) -> None:
     brand_dir = repo_root / "custom_components" / "brewbyproxy" / "brand"
     for fname in ("icon.png", "icon@2x.png", "dark_icon.png", "dark_icon@2x.png"):
         assert (brand_dir / fname).read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+
+def test_header_connection_strip_markup_and_debug_rows() -> None:
+    """Connection status lives in a compact header strip; details (with debug rows) expand on click."""
+    import json
+    import re
+    import shutil
+    import subprocess
+    from brewbyproxy import main
+    from brewbyproxy import web_server as ws
+    from brewbyproxy.scale_base import BaseScaleClient
+
+    html = ws.PORTAL_HTML
+    header = html[html.index("<header>"):html.index("</header>")]
+    for el_id in ("connStrip", "bkDev", "bkLvl", "bkBadge", "lmDev", "lmBadge"):
+        assert f'id="{el_id}"' in header
+    assert 'aria-controls="connDetails"' in header
+    assert re.search(r'<div class="card conn-card" id="connDetails" hidden>', html)
+    for el_id in ("bkDot", "bkTitle", "bkSub", "pairShortcut", "lmDot", "lmTitle", "lmSub", "connDebug", "ver"):
+        assert html.count(f'id="{el_id}"') == 1
+    assert "<h2>Connection Status</h2>" not in html
+    assert "syncConnStrip(d);" in html and "restoreConnDetails();" in html
+    # Phones keep the status capsule on the title row: no header wrap, title truncates
+    css = (ws._STATIC_DIR / "portal.css").read_text(encoding="utf-8")
+    assert "flex-wrap: nowrap" in css[css.index("  header {"):css.index("}", css.index("  header {"))]
+    assert "text-overflow: ellipsis" in css
+    # Sleep/standby breathe the same way for both devices; motion respects reduced-motion
+    assert ".conn-dev[data-state=wait] { color: var(--muted); animation: connBreath" in css
+    assert "prefers-reduced-motion" in css
+
+    # Every field the debug rows show must wake the SSE stream when it changes
+    base = {"bookoo": {"scanning": False, "rssi": -60}, "mini": {"notify_transport": "a", "keepalive_when_off": True, "ble_debug": False}}
+    key = ws.WebPortalServer._event_change_key(base)
+    for section, field, value in (
+        ("bookoo", "scanning", True), ("bookoo", "rssi", -70), ("mini", "notify_transport", "b"),
+        ("mini", "keepalive_when_off", False), ("mini", "ble_debug", True),
+    ):
+        changed = {k: dict(v) for k, v in base.items()}
+        changed[section][field] = value
+        assert ws.WebPortalServer._event_change_key(changed) != key, field
+
+    # /api/status exposes the scale's last scan RSSI for the debug rows
+    assert isinstance(BaseScaleClient.last_rssi, property)
+    import inspect
+
+    assert '"rssi": bookoo_client.last_rssi' in inspect.getsource(main.run_daemon)
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node not installed")
+    core = (ws._STATIC_DIR / "portal_core.js").read_text(encoding="utf-8")
+    fn = core[core.index("function connDebugRows(d) {"):core.index("function syncConnStrip(d) {")]
+    status = {
+        "bookoo": {
+            "display_name": "Felicita", "scale_type": "felicita", "connected": False, "fresh": False,
+            "bound_mac": "E0:FF:F1:41:05:11", "bound_name": "FELICITA", "rssi": None, "battery": 61,
+            "released_remaining_s": 0, "capabilities": {"native_flow": False, "modes": False},
+        },
+        "mini": {"connected": True, "streaming": True, "stream_hz": 10, "advertise_name": "LUNAR-C"},
+    }
+    script = (
+        "let _scaleBrand='BOOKOO', _scaleType='bookoo';"
+        "const fmtCountdown = s => `${s}s`;"
+        f"{fn}\nconsole.log(JSON.stringify(Object.fromEntries(connDebugRows({json.dumps(status)}))));"
+    )
+    proc = subprocess.run([node, "-e", script], text=True, capture_output=True)
+    assert proc.returncode == 0, proc.stderr
+    rows = json.loads(proc.stdout)
+    assert rows["Scale"] == "Felicita (felicita)"
+    assert rows["Scale state"] == "waiting for scale"
+    assert rows["Scale RSSI"] == "—"
+    assert rows["Flow source"] == "estimated from weight"
+    assert rows["Mini state"] == "connected, streaming 10 Hz"
+    assert "0xFF12 notify" not in rows  # BOOKOO-only row hidden by capabilities
+
+    fn = core[core.index("function connStripState(d) {"):core.index("function syncConnStrip(d) {")]
+    cases = {
+        "asleep": status,
+        "ok": {"bookoo": {**status["bookoo"], "connected": True, "fresh": True, "battery": 61}, "mini": {"connected": True}},
+        "low": {"bookoo": {**status["bookoo"], "connected": True, "fresh": True, "battery": 18}, "mini": {"advertising": True}},
+        "crit": {"bookoo": {**status["bookoo"], "connected": True, "fresh": True, "battery": 7},
+                 "mini": {"connected": True, "timer_running": True}},
+        "unpaired": {"bookoo": {"bound_mac": None}, "mini": {}},
+        "released": {"bookoo": {**status["bookoo"], "released_remaining_s": 120}, "mini": {}},
+        "stale": {"bookoo": {**status["bookoo"], "connected": True, "fresh": False}, "mini": {}},
+    }
+    script = f"let _scaleBrand='Felicita';{fn}\nconst c={json.dumps(cases)};" \
+        "console.log(JSON.stringify(Object.fromEntries(Object.entries(c).map(([k,v])=>[k,connStripState(v)]))));"
+    proc = subprocess.run([node, "-e", script], text=True, capture_output=True)
+    assert proc.returncode == 0, proc.stderr
+    st = json.loads(proc.stdout)
+    assert (st["asleep"]["bk"], st["asleep"]["lm"], st["asleep"]["level"]) == ("wait", "ok", None)
+    assert (st["ok"]["bk"], st["ok"]["batt"], st["ok"]["level"]) == ("ok", "", 61)
+    assert st["ok"]["bkTip"] == "Felicita connected – battery 61%"
+    assert (st["low"]["batt"], st["low"]["lm"], st["low"]["bkTip"]) == ("low", "wait", "Charge the Felicita soon – 18%")
+    assert (st["crit"]["batt"], st["crit"]["brewing"]) == ("crit", True)
+    assert st["crit"]["bkTip"] == "Charge the Felicita now – 7%"
+    assert (st["unpaired"]["bk"], st["unpaired"]["lm"], st["unpaired"]["bkTip"]) == ("alert", "off", "No scale paired")
+    assert (st["released"]["bk"], st["released"]["bkTip"]) == ("alert", "Felicita released for the phone app")
+    assert st["asleep"]["bkTip"] == "Felicita asleep or out of range"
+    assert (st["stale"]["bk"], st["stale"]["bkTip"]) == ("wait", "Felicita connected, waiting for weight")
+
+    # Bug reports: the copied text starts with the version/uptime line.
+    copy_fn = core[core.index("async function copyConnDebug() {"):core.index("restoreConnDetails();")]
+    assert "Version: ${ver}" in copy_fn
+    # The phone h1 size must come after the base h1 rule (same specificity: the later rule wins).
+    css = (ws._STATIC_DIR / "portal.css").read_text(encoding="utf-8")
+    assert css.index("h1 { font-size: 1.25rem") < css.index("h1 { font-size: 1.05rem")
