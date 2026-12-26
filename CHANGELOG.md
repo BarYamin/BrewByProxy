@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.5.35] - 2026-12-26
+
 ### Added
 - **BrewByProxy migration prep (OTA & installer):** Forward-compatible dual-repo (`BarYamin/bookoo-lm-pi` + `BarYamin/BrewByProxy`, fail-closed) and dual-package (`bookoo-lm-pi_*.deb` + `brewbyproxy_*.deb`) support in `ota_updater.py` and `install-deb.sh` so existing Pis can 1-click OTA-migrate cleanly when the repository and package transition to `BrewByProxy`.
 
@@ -106,7 +108,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 - **Home Assistant SSE stability:** Switched the Pi `/api/events` stream to RFC-compliant HTTP/1.1 chunked transfer encoding and updated the HACS coordinator to use a direct `asyncio` TCP stream with cached IPv4 mDNS fallback, resolving 10-second SSE timeouts in Home Assistant Core.
 
-[Unreleased]: https://github.com/BarYamin/bookoo-lm-pi/compare/v1.5.34...HEAD
+[Unreleased]: https://github.com/BarYamin/bookoo-lm-pi/compare/v1.5.35...HEAD
+[1.5.35]: https://github.com/BarYamin/bookoo-lm-pi/compare/v1.5.34...v1.5.35
 [1.5.34]: https://github.com/BarYamin/bookoo-lm-pi/compare/v1.5.33...v1.5.34
 [1.5.33]: https://github.com/BarYamin/bookoo-lm-pi/compare/v1.5.32...v1.5.33
 [1.5.32]: https://github.com/BarYamin/bookoo-lm-pi/compare/v1.5.31...v1.5.32

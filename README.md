@@ -270,7 +270,8 @@ Edit and restart with `sudo systemctl restart bookoo-lm-bridge`:
 |---|---|---|
 | `ADVERTISE_NAME` | `LMZ-BOOKOO` | Advertised BLE name (max 20 chars; can also be changed in the portal) |
 | `ADAPTER` | `hci0` | BlueZ HCI adapter |
-| `BOOKOO_MAC` | *(empty)* | Optional pinned BOOKOO MAC (leave empty to pair via Web Portal) |
+| `SCALE_TYPE` | `auto` | Scale driver backend (`auto` uses the paired scale's driver, defaulting to `bookoo`) |
+| `BOOKOO_MAC` | *(empty)* | Optional pinned scale MAC (leave empty to pair via Web Portal) |
 | `WEB_PORT` | `80` | Web Portal HTTP port (`0` to disable; auto-falls back to `8080` if busy) |
 | `KEEPALIVE_WHEN_OFF` | `true` | `true` = 0.00 g keepalive; `false` = Smart Standby |
 | `GITHUB_REPO` | `BarYamin/bookoo-lm-pi` | GitHub repo checked for 1-click Releases OTA updates |
@@ -315,7 +316,7 @@ By default, the Web Portal requires no login for zero-friction home use. If othe
    ```
 
 ### Built-In Hardening
-- **Zero plaintext passwords at rest or on the wire:** Only a random 16-byte salt + `PBKDF2-HMAC-SHA256` (`100,000` iterations) digest is written to root-only `0600` `/var/lib/bookoo-lm-pi/auth.json`. Both the Web Portal (via zero-dep challenge-response) and Home Assistant never transmit the plaintext password — not even during login or password rotation.
+- **Zero plaintext passwords at rest or on the wire:** Only a random 16-byte salt + `PBKDF2-HMAC-SHA256` (`100,000` iterations) digest is written to root-only `0600` `/var/lib/bookoo-lm-pi/auth.json`. Both the Web Portal (using native `window.crypto.subtle` on HTTPS/`localhost` with an audited, SHA-256-pinned `fast-sha256` fallback on plain LAN HTTP) and Home Assistant never transmit the plaintext password — not even during login or password rotation.
 - **Per-request `Bookoo-HMAC` & replay protection:** Every `/api/*` and `/api/events` request is signed with a `±60 s` timestamp, single-use random nonce (rejected on replay), and `SHA-256` body hash. Browser sessions derive a per-session signing key locally (never sent over HTTP) and restrict the `HttpOnly; SameSite=Strict` cookie to the static HTML shell so stealing the cookie alone cannot call `/api/*`. Per-IP brute-force backoff enforces a 60 s cooldown after 5 failed attempts.
 - **CSRF & browser headers:** All mutating `POST` requests enforce `Sec-Fetch-Site` / `Origin` validation (blocking malicious public websites from triggering bridge actions over LAN), with `CSP`, `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: no-referrer`.
 - **Fail-closed SHA-256 OTA & installer:** Both `install-deb.sh` and in-app OTA strictly verify `https://github.com/BarYamin/bookoo-lm-pi/releases/download/` URLs and `SHA256SUMS.txt` digests before installing.
