@@ -231,6 +231,24 @@ def test_measurement_estimates_flow_and_keeps_battery_when_unknown(tmp_path) -> 
     assert client._measurement_from_frame(felicita_frame(65, unit=b"oz"), now=2.1) is None  # never oz as g
 
 
+def test_unit_warning_repeats_after_grams_and_after_reconnect(tmp_path, caplog) -> None:
+    client, _ = make_client(tmp_path)
+
+    def oz_warnings() -> int:
+        return sum("unit 'oz'" in r.getMessage() for r in caplog.records)
+
+    with caplog.at_level("WARNING", logger=felicita_client.log.name):
+        client._measurement_from_frame(felicita_frame(65, unit=b"oz"), now=1.0)
+        client._measurement_from_frame(felicita_frame(65, unit=b"oz"), now=1.1)
+        assert oz_warnings() == 1  # once per switch, not per frame
+        assert client._measurement_from_frame(felicita_frame(1830), now=1.2) is not None
+        client._measurement_from_frame(felicita_frame(65, unit=b"oz"), now=1.3)
+        assert oz_warnings() == 2  # back to grams, then oz again
+        client._reset_link_state()  # reconnect
+        client._measurement_from_frame(felicita_frame(65, unit=b"oz"), now=1.4)
+        assert oz_warnings() == 3  # a reconnect in oz warns again
+
+
 def test_home_assistant_gates_mode_and_firmware_entities_on_capabilities() -> None:
     from pathlib import Path
 
@@ -305,3 +323,35 @@ async def test_stream_decodes_notifications_and_handles_disconnect(monkeypatch, 
     assert client._prefer_direct_reconnect is True  # unexpected drop after data: hot reconnect
     assert client._client is None and not session.is_weight_fresh()
     assert live_updates
+
+
+async def test_power_off_at_the_scale_skips_hot_reconnect(monkeypatch, tmp_path) -> None:
+    session = BridgeSession()
+    client = FelicitaBleClient(session=session, adapter="hci0", state_file=tmp_path / "state.json")
+    client._running = True
+    client._hci_monitor = SimpleNamespace(
+        recent_disconnect_for=lambda addr: SimpleNamespace(reason_code=0x15, reason_name="Remote Device Power Off")
+    )
+    client._prefer_direct_reconnect = True
+    client._unexpected_drop_at = 1.0
+
+    class _StreamClient:
+        def __init__(self, device, disconnected_callback, adapter, timeout) -> None:
+            self.is_connected = True
+            self._on_disconnect = disconnected_callback
+            self.services = SimpleNamespace(get_characteristic=lambda uuid: SimpleNamespace(properties=["notify", "write"]))
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def start_notify(self, uuid, callback) -> None:
+            callback(None, bytearray(felicita_frame(2150, battery_raw=150)))
+            self.is_connected = False
+            self._on_disconnect(self)
+
+    monkeypatch.setattr(felicita_client, "BleakClient", _StreamClient)
+    await asyncio.wait_for(client._connect_and_stream_once(FELICITA_MAC), timeout=2.0)
+    assert client._prefer_direct_reconnect is False and client._unexpected_drop_at is None

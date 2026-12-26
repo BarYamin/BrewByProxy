@@ -118,6 +118,7 @@ class FelicitaBleClient(BaseScaleClient):
                 self._warned_unit = reading.unit
                 log.warning("Felicita reports unit %r: ignoring weight until the scale is switched to grams", reading.unit)
             return None
+        self._warned_unit = None  # warn again if the scale is switched away from grams later
         battery = reading.battery_percent
         return ScaleMeasurement(
             grams=reading.grams,
@@ -127,6 +128,7 @@ class FelicitaBleClient(BaseScaleClient):
         )
 
     def _reset_link_state(self) -> None:
+        self._warned_unit = None
         self._last_scale_timer_ms = None
         self._scale_timer_advanced_at = 0.0
         self._last_tare_tx_at = 0.0
@@ -153,13 +155,22 @@ class FelicitaBleClient(BaseScaleClient):
             if self._last_rssi is not None:
                 details.append(f"last_rssi={self._last_rssi}dBm")
             hci_evt = self._hci_monitor.recent_disconnect_for(addr) if self._hci_monitor is not None else None
+            hci_reason = hci_evt.reason_code if hci_evt is not None else None
             if hci_evt is not None:
                 details.append(f"hci=0x{hci_evt.reason_code:02X} ({hci_evt.reason_name})")
+            now_disc = time.monotonic()
             log.info("Felicita disconnected (%s, %s)", addr, ", ".join(details))
-            if rx_frames > 0 and self._running and not self.is_released():
+            if self._is_intentional_poweroff(hci_reason, now=now_disc):
+                # Switched off at the scale: no hot reconnect, wait quietly for it to advertise again.
+                self._prefer_direct_reconnect = False
+                self._unexpected_drop_at = None
+                self._reconnect_attempt_num = 0
+                self._scan_misses = 0
+                self._shutdown_requested_at = 0.0
+            elif rx_frames > 0 and self._running and not self.is_released():
                 self._prefer_direct_reconnect = True
                 self._last_direct_connect_at = 0.0
-                self._unexpected_drop_at = time.monotonic()
+                self._unexpected_drop_at = now_disc
                 self._reconnect_attempt_num = 0
                 self._scan_pause_logged_until = 0.0
             self._reset_link_state()
