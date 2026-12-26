@@ -14,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Vendored `fast-sha256` (`v1.3.0`, Unlicense) for Web Portal auth (`auth.js`):** Replaced our custom pure-JS SHA-256/HMAC/PBKDF2 implementation with the audited, SHA-256-pinned `fast-sha256.min.js` (6.3 KB) fallback for plain LAN HTTP origins, while keeping native `window.crypto.subtle` PBKDF2 in Secure Contexts (HTTPS / `localhost`).
 - **Generic multi-scale driver architecture (`scale_base.py`, `scale_registry.py`):** Refactored the BLE scale subsystem into reusable driver-agnostic primitives (`ScaleMeasurement`, `ScaleCapabilities`, `ScaleFlowEstimator`, `ScaleDriver`, `BaseScaleClient`) with a central driver registry (`SCALE_TYPE` / `--scale-type`, defaulting to `bookoo`). Rebuilt `BookooBleClient` as a clean subclass of `BaseScaleClient` (`BOOKOO_DRIVER`) with full backwards compatibility, and wired capability-driven UI/entity gating (`data-cap` in the Web Portal and capability-aware `available` checks across Home Assistant entities) so future third-party scales can plug in cleanly.
 
+### Fixed
+- **Target dose progress bar only shown during active brews (`portal_core.js`):** Gated `#doseBarWrap` on active brewing/settling (`active_shot.state` in `brewing`/`settling` or `mini.timer_running`) so the progress bar stays hidden while idle, dosing beans, or placing a cup on the scale.
+
 ## [1.5.34] - 2026-12-26
 
 ### Added

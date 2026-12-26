@@ -201,10 +201,14 @@ function applyStatus(d) {
     document.getElementById('batt').textContent = d.bookoo.connected ? `${d.bookoo.battery}%` : '--%';
     document.getElementById('tareBtn').disabled = !d.bookoo.connected;
 
-    // Live target-dose progress bar
+    // Live target-dose progress bar (shown only during active brewing / settling)
     const doseWrap = document.getElementById('doseBarWrap');
+    const inActiveBrew = !!(
+      (d.active_shot && (d.active_shot.state === 'brewing' || d.active_shot.state === 'settling'))
+      || (d.mini && d.mini.timer_running)
+    );
     const targetDose = (d.active_shot && d.active_shot.target_dose_g) || d.mini.target_dose_g;
-    if (doseWrap && d.mini.connected && targetDose && Number(targetDose) > 0) {
+    if (doseWrap && inActiveBrew && d.mini.connected && targetDose && Number(targetDose) > 0) {
       const tgt = Number(targetDose);
       const curG = (d.active_shot && typeof d.active_shot.current_weight_g === 'number')
         ? Math.max(0, d.active_shot.current_weight_g)

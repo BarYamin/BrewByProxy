@@ -898,6 +898,7 @@ async def test_live_10hz_cockpit_active_shot_snapshot_and_sse_isolation(tmp_path
         await srv.stop()
 
     assert "doseBarWrap" in PORTAL_HTML
+    assert "if (doseWrap && inActiveBrew && d.mini.connected" in PORTAL_HTML
     assert "renderLiveExtraction(" in PORTAL_HTML
     assert "startLiveStream(" in PORTAL_HTML
 
