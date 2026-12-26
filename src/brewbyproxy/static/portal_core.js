@@ -235,35 +235,47 @@ function connDebugRows(d) {
   return rows;
 }
 
-function setPillText(id, [word, state]) {
-  const el = document.getElementById(id);
-  const w = document.createElement('span');
-  w.className = 'pill-word';
-  w.textContent = word ? `${word} ` : '';
-  el.replaceChildren(w, document.createTextNode(state));
+// Header capsule state: one vocabulary for scale and Mini (ok / wait / alert / off).
+// batt is '' | 'low' | 'crit'; a bolt badge then replaces the green dot.
+function connStripState(d) {
+  const bk = d.bookoo || {};
+  const mini = d.mini || {};
+  const released = (bk.released_remaining_s || 0) > 0;
+  let bkState = 'wait';
+  if (!bk.bound_mac || released) bkState = 'alert';
+  else if (bk.connected && bk.fresh) bkState = 'ok';
+  const hasBatt = bkState === 'ok' && typeof bk.battery === 'number';
+  const level = hasBatt ? Math.max(0, Math.min(100, bk.battery)) : null;
+  const batt = level === null ? '' : (level < 10 ? 'crit' : (level < 20 ? 'low' : ''));
+  const lmState = mini.connected ? 'ok' : ((mini.advertising || mini.client_subscribed) ? 'wait' : 'off');
+  const shot = d.active_shot;
+  const brewing = lmState === 'ok' && !!((shot && shot.state === 'brewing') || mini.timer_running);
+  const bkTip = {
+    ok: batt === 'crit' ? `Charge the ${_scaleBrand} now – ${level}%`
+      : (batt === 'low' ? `Charge the ${_scaleBrand} soon – ${level}%`
+        : `${_scaleBrand} connected${level === null ? '' : ` – battery ${level}%`}`),
+    wait: `${_scaleBrand} asleep or out of range`,
+    alert: released ? `${_scaleBrand} released for the phone app` : 'No scale paired',
+  }[bkState];
+  const lmTip = { ok: brewing ? 'Linea Mini brewing' : 'Linea Mini connected', wait: 'Linea Mini on standby', off: 'Linea Mini not connected' }[lmState];
+  return { bk: bkState, lm: lmState, level, batt, brewing, bkTip, lmTip };
 }
 
 function syncConnStrip(d) {
-  const bk = d.bookoo || {};
-  const mini = d.mini || {};
-  const relRem = bk.released_remaining_s || 0;
-  const bkDot = document.getElementById('bkDot');
-  const lmDot = document.getElementById('lmDot');
-  document.getElementById('bkDotDetail').className = bkDot.className;
-  document.getElementById('lmDotDetail').className = lmDot.className;
   // First run: open the details so the "Pair a scale" link is visible without a click.
-  if (!bk.bound_mac && !_connUserToggled) setConnDetailsOpen(true);
-  // [word shown on wide screens, short state always shown]; .pill-word hides on phones.
-  let bkPill = ['', 'Pair scale'];
-  if (relRem > 0) bkPill = [_scaleBrand, 'released'];
-  else if (bk.connected && bk.fresh) bkPill = [_scaleBrand, `${bk.battery}%`];
-  else if (bk.bound_mac) bkPill = [_scaleBrand, '…'];
-  let lmPill = ['Linea', 'Mini'];  // the dot carries connected / waiting / standby
-  if (!mini.connected && (mini.client_subscribed || mini.advertising)) lmPill = ['Linea', 'Mini …'];
-  setPillText('bkPill', bkPill);
-  setPillText('lmPill', lmPill);
-  document.getElementById('connStrip').title =
-    `${document.getElementById('bkSub').textContent} | ${document.getElementById('lmSub').textContent}`;
+  if (!(d.bookoo || {}).bound_mac && !_connUserToggled) setConnDetailsOpen(true);
+  const st = connStripState(d);
+  const bkDev = document.getElementById('bkDev');
+  const lmDev = document.getElementById('lmDev');
+  bkDev.dataset.state = st.bk;
+  lmDev.dataset.state = st.lm;
+  if (st.batt) bkDev.dataset.batt = st.batt; else delete bkDev.dataset.batt;
+  if (st.brewing) lmDev.dataset.brewing = ''; else delete lmDev.dataset.brewing;
+  document.getElementById('bkLvl').setAttribute('width', st.level === null ? '0' : (st.level / 10).toFixed(2));
+  const tip = `${st.bkTip} · ${st.lmTip}`;
+  const strip = document.getElementById('connStrip');
+  strip.title = tip;
+  strip.setAttribute('aria-label', `${tip}. Connection details`);
   const rows = connDebugRows(d);
   _connDebugText = rows.map(([k, v]) => `${k}: ${v}`).join('\n');
   const dl = document.getElementById('connDebug');

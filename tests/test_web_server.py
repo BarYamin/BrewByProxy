@@ -1076,18 +1076,21 @@ def test_header_connection_strip_markup_and_debug_rows() -> None:
 
     html = ws.PORTAL_HTML
     header = html[html.index("<header>"):html.index("</header>")]
-    for el_id in ("connStrip", "bkDot", "bkPill", "lmDot", "lmPill"):
+    for el_id in ("connStrip", "bkDev", "bkLvl", "bkBadge", "lmDev", "lmBadge"):
         assert f'id="{el_id}"' in header
     assert 'aria-controls="connDetails"' in header
     assert re.search(r'<div class="card conn-card" id="connDetails" hidden>', html)
-    for el_id in ("bkTitle", "bkSub", "pairShortcut", "lmTitle", "lmSub", "connDebug", "ver"):
+    for el_id in ("bkDot", "bkTitle", "bkSub", "pairShortcut", "lmDot", "lmTitle", "lmSub", "connDebug", "ver"):
         assert html.count(f'id="{el_id}"') == 1
     assert "<h2>Connection Status</h2>" not in html
     assert "syncConnStrip(d);" in html and "restoreConnDetails();" in html
-    # Phones keep the pill on the title row: no header wrap, title truncates, brand words hide
+    # Phones keep the status capsule on the title row: no header wrap, title truncates
     css = (ws._STATIC_DIR / "portal.css").read_text(encoding="utf-8")
     assert "flex-wrap: nowrap" in css[css.index("  header {"):css.index("}", css.index("  header {"))]
-    assert "text-overflow: ellipsis" in css and ".conn-strip .pill-word { display: none; }" in css
+    assert "text-overflow: ellipsis" in css
+    # Sleep/standby breathe the same way for both devices; motion respects reduced-motion
+    assert ".conn-dev[data-state=wait] { color: var(--muted); animation: connBreath" in css
+    assert "prefers-reduced-motion" in css
 
     # Every field the debug rows show must wake the SSE stream when it changes
     base = {"bookoo": {"scanning": False, "rssi": -60}, "mini": {"notify_transport": "a", "keepalive_when_off": True, "ble_debug": False}}
@@ -1133,3 +1136,27 @@ def test_header_connection_strip_markup_and_debug_rows() -> None:
     assert rows["Flow source"] == "estimated from weight"
     assert rows["Mini state"] == "connected, streaming 10 Hz"
     assert "0xFF12 notify" not in rows  # BOOKOO-only row hidden by capabilities
+
+    fn = core[core.index("function connStripState(d) {"):core.index("function syncConnStrip(d) {")]
+    cases = {
+        "asleep": status,
+        "ok": {"bookoo": {**status["bookoo"], "connected": True, "fresh": True, "battery": 61}, "mini": {"connected": True}},
+        "low": {"bookoo": {**status["bookoo"], "connected": True, "fresh": True, "battery": 18}, "mini": {"advertising": True}},
+        "crit": {"bookoo": {**status["bookoo"], "connected": True, "fresh": True, "battery": 7},
+                 "mini": {"connected": True, "timer_running": True}},
+        "unpaired": {"bookoo": {"bound_mac": None}, "mini": {}},
+        "released": {"bookoo": {**status["bookoo"], "released_remaining_s": 120}, "mini": {}},
+    }
+    script = f"let _scaleBrand='Felicita';{fn}\nconst c={json.dumps(cases)};" \
+        "console.log(JSON.stringify(Object.fromEntries(Object.entries(c).map(([k,v])=>[k,connStripState(v)]))));"
+    proc = subprocess.run([node, "-e", script], text=True, capture_output=True)
+    assert proc.returncode == 0, proc.stderr
+    st = json.loads(proc.stdout)
+    assert (st["asleep"]["bk"], st["asleep"]["lm"], st["asleep"]["level"]) == ("wait", "ok", None)
+    assert (st["ok"]["bk"], st["ok"]["batt"], st["ok"]["level"]) == ("ok", "", 61)
+    assert st["ok"]["bkTip"] == "Felicita connected – battery 61%"
+    assert (st["low"]["batt"], st["low"]["lm"], st["low"]["bkTip"]) == ("low", "wait", "Charge the Felicita soon – 18%")
+    assert (st["crit"]["batt"], st["crit"]["brewing"]) == ("crit", True)
+    assert st["crit"]["bkTip"] == "Charge the Felicita now – 7%"
+    assert (st["unpaired"]["bk"], st["unpaired"]["lm"], st["unpaired"]["bkTip"]) == ("alert", "off", "No scale paired")
+    assert (st["released"]["bk"], st["released"]["bkTip"]) == ("alert", "Felicita released for the phone app")
