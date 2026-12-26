@@ -1,12 +1,14 @@
-// ---- Dial-in log: beans, per-bean recipe, taste rating, "next shot" coach ---------------------
-// Layers: bean chip (always one line) → coach (after a shot: one action + taste chips)
-// → "Why?" (checks, what changed since the last shot of these beans; only on request).
+// ---- Dial-in log: beans, per-bean recipe, optional taste coach ---------------------------------
+// Layers: bean chip (one line) → bean sheet (bottom sheet on phones) · taste row (collapsed until
+// asked: "How did it taste?") → one next step → "Why?" sheet with the checks.
 
 let _dial = { active_id: null, finer_is_lower: true, beans: [] };
 let _histAllBeans = false;
-let _coachWhyOpen = false;
 let _coachShot = null;
+let _tasteOpenFor = null;  // shot id whose taste picker is expanded
 let _activeBeanKey = '';
+let _coachEnabled = true;
+let _editBeanId = null;
 
 function activeBean() {
   return _dial.beans.find(b => b.id === _dial.active_id) || null;
@@ -17,12 +19,16 @@ function beanMetaText(b) {
   if (b.age_days !== null && b.age_days !== undefined) parts.push(`${b.age_days} d off roast`);
   if (b.dose_in_g) parts.push(`${Number(b.dose_in_g).toFixed(1)} g in`);
   if (b.grind) parts.push(`grind ${b.grind}`);
-  return parts.length ? parts.join(' · ') : 'tap to add dose in & grind';
+  return parts.length ? parts.join(' · ') : 'tap to set dose & grind';
 }
 
 function renderBeanChip(bean) {
-  document.getElementById('beanName').textContent = bean ? bean.name : 'Add your beans';
-  document.getElementById('beanMeta').textContent = bean ? beanMetaText(bean) : 'for ratio & dial-in coaching';
+  document.getElementById('beanName').textContent = bean ? bean.name : 'House beans';
+  document.getElementById('beanMeta').textContent = bean ? beanMetaText(bean) : 'tap to set dose & grind';
+}
+
+function setDial(d) {
+  _dial = { active_id: d.active_id, finer_is_lower: d.finer_is_lower !== false, beans: d.beans || [] };
 }
 
 async function postDialIn(action, payload) {
@@ -34,7 +40,7 @@ async function postDialIn(action, payload) {
   let d = {};
   try { d = await r.json(); } catch (_) {}
   if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
-  if (d.beans) _dial = { active_id: d.active_id, finer_is_lower: d.finer_is_lower !== false, beans: d.beans };
+  if (d.beans) setDial(d);
   return d;
 }
 
@@ -42,92 +48,172 @@ async function loadDialIn() {
   try {
     const r = await fetch('/api/dialin', { cache: 'no-store' });
     if (!r.ok) return;
-    const d = await r.json();
-    _dial = { active_id: d.active_id, finer_is_lower: d.finer_is_lower !== false, beans: d.beans || [] };
+    setDial(await r.json());
     renderBeanChip(activeBean());
-    fillBeanSheet(_dial.active_id);
   } catch (_) {}
 }
 
-function fillBeanSheet(beanId) {
-  const sel = document.getElementById('beanSelect');
-  sel.replaceChildren();
+// ---- sheets (native <dialog>: focus trap, Esc, backdrop) -------------------------------------
+
+function openSheet(id) {
+  const dlg = document.getElementById(id);
+  if (!dlg.open) {
+    if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
+  }
+  document.documentElement.classList.add('sheet-open');
+}
+
+function closeSheet(id) {
+  const dlg = document.getElementById(id);
+  if (typeof dlg.close === 'function' && dlg.open) dlg.close(); else dlg.removeAttribute('open');
+  if (!document.querySelector('dialog[open]')) document.documentElement.classList.remove('sheet-open');
+}
+
+function wireSheet(id) {
+  const dlg = document.getElementById(id);
+  if (!dlg) return;
+  // tap on the backdrop closes (the dialog box itself fills the visible sheet)
+  dlg.addEventListener('click', e => { if (e.target === dlg) closeSheet(id); });
+  dlg.addEventListener('close', () => {
+    if (!document.querySelector('dialog[open]')) document.documentElement.classList.remove('sheet-open');
+  });
+}
+
+// ---- bean sheet ------------------------------------------------------------------------------
+
+function beanRow(b, active) {
+  const row = document.createElement('div');
+  row.className = 'bean-row';
+  const pick = document.createElement('button');
+  pick.type = 'button';
+  pick.className = 'bean-pick';
+  pick.setAttribute('role', 'radio');
+  pick.setAttribute('aria-checked', active ? 'true' : 'false');
+  const radio = document.createElement('span');
+  radio.className = 'radio';
+  radio.setAttribute('aria-hidden', 'true');
+  const txt = document.createElement('span');
+  txt.className = 'bean-txt';
+  const name = document.createElement('strong');
+  name.textContent = b.name;
+  const meta = document.createElement('span');
+  meta.className = 'bean-meta';
+  meta.textContent = beanMetaText(b) + (b.best_shot_id ? ' · ★ dialed in' : '');
+  txt.append(name, meta);
+  pick.append(radio, txt);
+  pick.onclick = () => selectBean(b.id);
+  const edit = document.createElement('button');
+  edit.type = 'button';
+  edit.className = 'icon-btn';
+  edit.setAttribute('aria-label', `Edit ${b.name}`);
+  edit.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
+  edit.onclick = () => editBean(b.id);
+  row.append(pick, edit);
+  return row;
+}
+
+function renderBeanList() {
   const open = _dial.beans.filter(b => !b.archived);
   const done = _dial.beans.filter(b => b.archived);
-  open.forEach(b => sel.add(new Option(b.name, b.id)));
-  if (done.length) {
-    const grp = document.createElement('optgroup');
-    grp.label = 'Finished bags';
-    done.forEach(b => grp.appendChild(new Option(b.name, b.id)));
-    sel.appendChild(grp);
-  }
-  sel.add(new Option('+ New beans…', '__new'));
-  const bean = beanId && beanId !== '__new' ? _dial.beans.find(b => b.id === beanId) : null;
-  sel.value = bean ? bean.id : '__new';
-  document.getElementById('beanNameIn').value = bean ? bean.name : '';
-  document.getElementById('beanRoastIn').value = bean && bean.roast_date ? bean.roast_date : '';
-  // a new bag starts from the current recipe
-  const base = bean || activeBean();
-  document.getElementById('beanDoseIn').value = base && base.dose_in_g ? Number(base.dose_in_g).toFixed(1) : '';
-  document.getElementById('beanGrindIn').value = base && base.grind ? base.grind : '';
-  document.getElementById('finerLowerIn').checked = _dial.finer_is_lower !== false;
-  document.getElementById('beanArchiveBtn').hidden = !bean || bean.archived;
-  const best = bean && bean.best_shot_id ? cachedShots.find(s => s.id === bean.best_shot_id) : null;
-  document.getElementById('beanBest').textContent = best
-    ? `★ Best shot: ${best.dose_in_g ? `${Number(best.dose_in_g).toFixed(1)} g → ` : ''}${Number(best.final_weight_g).toFixed(1)} g`
-      + `${best.grind ? ` · grind ${best.grind}` : ''} · ${Number(best.extraction_time_s).toFixed(0)} s`
-    : '';
+  document.getElementById('beanList').replaceChildren(...open.map(b => beanRow(b, b.id === _dial.active_id)));
+  const doneBox = document.getElementById('beanDone');
+  doneBox.hidden = !done.length;
+  document.getElementById('beanDoneSum').textContent = `Finished bags (${done.length})`;
+  document.getElementById('beanDoneList').replaceChildren(...done.map(b => beanRow(b, false)));
+  document.getElementById('coachOnIn').checked = _coachEnabled;
 }
 
-function setBeanSheetOpen(open) {
-  document.getElementById('beanSheet').hidden = !open;
-  const chip = document.getElementById('beanChip');
-  chip.setAttribute('aria-expanded', open ? 'true' : 'false');
-  chip.classList.toggle('open', open);
+function showBeanList() {
+  document.getElementById('beanEditView').hidden = true;
+  document.getElementById('beanListView').hidden = false;
+  renderBeanList();
 }
 
-function toggleBeanSheet() {
-  const open = document.getElementById('beanSheet').hidden;
-  if (open) fillBeanSheet(_dial.active_id || '__new');
-  setBeanSheetOpen(open);
-  if (open && !_dial.active_id) document.getElementById('beanNameIn').focus();
+function openBeanSheet() {
+  showBeanList();
+  openSheet('beanSheet');
 }
 
-async function onBeanSelect(value) {
-  if (value === '__new') {
-    fillBeanSheet('__new');
-    document.getElementById('beanNameIn').focus();
-    return;
-  }
+async function selectBean(id) {
+  if (id === _dial.active_id) { closeSheet('beanSheet'); return; }
   try {
-    await postDialIn('select', { id: value });
-    fillBeanSheet(value);
+    await postDialIn('select', { id });
     renderBeanChip(activeBean());
-    toast(`Switched to ${activeBean() ? activeBean().name : 'beans'}`);
+    closeSheet('beanSheet');
+    toast(`Brewing ${activeBean() ? activeBean().name : 'beans'}`);
     renderSelectedShot();
   } catch (e) {
     toast(`Could not switch beans: ${e.message}`);
   }
 }
 
+function syncBeanAge() {
+  const v = document.getElementById('beanRoastIn').value;
+  const hint = document.getElementById('beanAgeHint');
+  if (!v) { hint.textContent = ''; return; }
+  const days = Math.floor((Date.now() - new Date(`${v}T12:00:00`).getTime()) / 86400000);
+  hint.textContent = days < 0 ? 'in the future?' : `${days} days off roast${days < 5 ? ' · still resting' : (days > 45 ? ' · getting stale' : '')}`;
+}
+
+function editBean(id) {
+  _editBeanId = id;
+  const isNew = id === '__new';
+  const bean = isNew ? null : _dial.beans.find(b => b.id === id);
+  const base = bean || activeBean();  // a new bag starts from the current recipe
+  document.getElementById('beanEditTitle').textContent = isNew ? 'New beans' : 'Edit beans';
+  document.getElementById('beanNameIn').value = bean ? bean.name : '';
+  document.getElementById('beanRoastIn').value = bean && bean.roast_date ? bean.roast_date : '';
+  document.getElementById('beanDoseIn').value = base && base.dose_in_g ? Number(base.dose_in_g).toFixed(1) : '';
+  document.getElementById('beanGrindIn').value = base && base.grind ? base.grind : '';
+  document.getElementById('finerLowerIn').checked = _dial.finer_is_lower !== false;
+  document.getElementById('beanArchiveBtn').hidden = !bean || bean.archived;
+  syncBeanAge();
+  const best = bean && bean.best_shot_id ? cachedShots.find(s => s.id === bean.best_shot_id) : null;
+  const bestEl = document.getElementById('beanBest');
+  bestEl.hidden = !best;
+  bestEl.textContent = best
+    ? `★ Dialed in: ${best.dose_in_g ? `${Number(best.dose_in_g).toFixed(1)} g → ` : ''}${Number(best.final_weight_g).toFixed(1)} g`
+      + `${best.grind ? ` · grind ${best.grind}` : ''} · ${Number(best.extraction_time_s).toFixed(0)} s`
+    : '';
+  document.getElementById('beanListView').hidden = true;
+  document.getElementById('beanEditView').hidden = false;
+  if (!document.getElementById('beanSheet').open) openSheet('beanSheet');
+  if (isNew) document.getElementById('beanNameIn').focus();
+}
+
+function stepDose(delta) {
+  const el = document.getElementById('beanDoseIn');
+  const cur = parseFloat(el.value) || 18;
+  el.value = Math.min(30, Math.max(5, Math.round((cur + delta) * 10) / 10)).toFixed(1);
+}
+
+function stepGrindIn(finer) {
+  const el = document.getElementById('beanGrindIn');
+  const cur = parseFloat(String(el.value).replace(',', '.'));
+  if (!Number.isFinite(cur)) { el.focus(); return; }
+  const step = /[.,]5$/.test(el.value) ? 0.5 : 1;
+  const lower = finer === (document.getElementById('finerLowerIn').checked);
+  const next = Math.max(0, cur + (lower ? -step : step));
+  el.value = Number.isInteger(next) ? String(next) : next.toFixed(1);
+}
+
 async function saveBean() {
-  const sel = document.getElementById('beanSelect').value;
+  const isNew = _editBeanId === '__new';
   const payload = {
     name: document.getElementById('beanNameIn').value,
     roast_date: document.getElementById('beanRoastIn').value,
     dose_in_g: document.getElementById('beanDoseIn').value,
     grind: document.getElementById('beanGrindIn').value,
   };
-  if (sel !== '__new') payload.id = sel;
+  if (!isNew) payload.id = _editBeanId;
   else if (!payload.name.trim()) { toast('Give the beans a name'); document.getElementById('beanNameIn').focus(); return; }
   try {
     const finer = document.getElementById('finerLowerIn').checked;
     if (finer !== _dial.finer_is_lower) await postDialIn('settings', { finer_is_lower: finer });
     await postDialIn('bean', payload);
-    if (sel !== '__new' && sel !== _dial.active_id) await postDialIn('select', { id: sel });
     renderBeanChip(activeBean());
-    setBeanSheetOpen(false);
-    toast(`Saved recipe for ${activeBean() ? activeBean().name : 'beans'}`);
+    closeSheet('beanSheet');
+    toast(isNew ? `Brewing ${activeBean() ? activeBean().name : 'beans'}` : 'Recipe saved');
     fetchShotHistory();
   } catch (e) {
     toast(`Could not save: ${e.message}`);
@@ -135,17 +221,22 @@ async function saveBean() {
 }
 
 async function archiveBean() {
-  const sel = document.getElementById('beanSelect').value;
-  const bean = _dial.beans.find(b => b.id === sel);
-  if (!bean || !confirm(`Mark "${bean.name}" as a finished bag? Its shots and best recipe stay in the history.`)) return;
+  const bean = _dial.beans.find(b => b.id === _editBeanId);
+  if (!bean || !confirm(`Finished "${bean.name}"? Its shots and best recipe stay in the history.`)) return;
   try {
-    await postDialIn('bean', { id: sel, archived: true });
+    await postDialIn('bean', { id: bean.id, archived: true });
     renderBeanChip(activeBean());
-    fillBeanSheet(_dial.active_id || '__new');
+    showBeanList();
     toast(`${bean.name} moved to finished bags`);
   } catch (e) {
     toast(`Could not archive: ${e.message}`);
   }
+}
+
+function setCoachEnabled(on) {
+  _coachEnabled = !!on;
+  try { localStorage.setItem('bridge.coachOn', _coachEnabled ? '1' : '0'); } catch (_) {}
+  if (typeof renderSelectedShot === 'function') renderSelectedShot();
 }
 
 function syncDialInStatus(d) {
@@ -187,18 +278,20 @@ function renderHistFilter() {
   if (!bar) {
     bar = document.createElement('div');
     bar.id = 'histFilter';
-    bar.className = 'chips hist-filter';
+    bar.className = 'seg seg-sm hist-filter';
+    bar.setAttribute('role', 'group');
+    bar.setAttribute('aria-label', 'Shot history');
     hist.parentNode.insertBefore(bar, hist);
   }
   const bean = activeBean();
   const hasMine = bean && cachedShots.some(s => s.bean_id === bean.id);
-  bar.hidden = !hasMine;
-  if (!hasMine) return;
+  const hasOthers = cachedShots.some(s => !bean || s.bean_id !== bean.id);
+  bar.hidden = !(hasMine && hasOthers);
+  if (bar.hidden) return;
   bar.replaceChildren();
   [[false, bean.name], [true, 'All beans']].forEach(([all, label]) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'chip';
     b.textContent = label;
     b.setAttribute('aria-pressed', _histAllBeans === all ? 'true' : 'false');
     b.onclick = () => { _histAllBeans = all; renderSelectedShot(); };
@@ -206,7 +299,7 @@ function renderHistFilter() {
   });
 }
 
-// ---- coach ---------------------------------------------------------------------------------
+// ---- taste coach -----------------------------------------------------------------------------
 
 function setPressed(selector, attr, value) {
   document.querySelectorAll(selector).forEach(el => {
@@ -220,53 +313,64 @@ function flowLabel(label) {
   return head === 'Channeling Detected' ? 'Channeling' : `${head} flow`;
 }
 
-function flowHintText(shot) {
-  const lean = { fast: ' Fast shots often taste sour.', slow: ' Slow shots often taste bitter.', choked: '', channeling: '' }[shot.dial_in_tag] || '';
-  return `Flow: ${flowLabel(shot.dial_in_label).replace(/ flow$/, '').toLowerCase()} (${Number(shot.avg_flow_gps).toFixed(1)} g/s, ${Number(shot.extraction_time_s).toFixed(0)} s).${lean}`;
-}
+const TASTE_WORD = { sour: 'Sour', balanced: 'Balanced', bitter: 'Bitter' };
 
 function syncCoach(shot) {
   _coachShot = shot || null;
   const coach = document.getElementById('coach');
-  const hint = document.getElementById('shotHint');
-  if (!shot || _liveRenderMode || !shot.advice) {
+  if (!shot || _liveRenderMode || !shot.advice || !_coachEnabled) {
     coach.hidden = true;
     return;
   }
   coach.hidden = false;
-  if (hint) hint.style.display = 'none';  // the coach carries the flow hint now
   const adv = shot.advice;
+  const rated = adv.status !== 'needs_taste';
+  const pickOpen = _tasteOpenFor === shot.id;
   coach.dataset.status = adv.status;
   setPressed('#coach [data-taste]', 'data-taste', shot.taste || '');
   setPressed('#coach [data-strength]', 'data-strength', shot.strength || '');
+
+  const ask = document.getElementById('tasteAsk');
+  ask.hidden = rated || pickOpen;
+  const pick = document.getElementById('tastePick');
+  pick.hidden = !pickOpen;
   document.getElementById('coachStrength').hidden = !shot.taste;
-  document.getElementById('coachQ').textContent = shot.taste ? 'Taste' : 'How did it taste?';
-  // Unrated: only the question + what the flow suggests. Rated: one clear next step.
-  const unrated = adv.status === 'needs_taste';
-  document.getElementById('coachKicker').textContent = adv.status === 'dialed' ? 'DIALED IN' : 'NEXT SHOT';
-  document.getElementById('coachKicker').hidden = unrated;
-  document.getElementById('coachAction').hidden = unrated;
-  document.getElementById('coachAction').textContent = adv.action.label;
-  const detail = document.getElementById('coachDetail');
-  detail.classList.toggle('coach-flow', unrated);
-  detail.textContent = unrated ? flowHintText(shot) : adv.action.detail;
+
+  const next = document.getElementById('coachNext');
+  next.hidden = !rated;
+  const tag = document.getElementById('tasteTag');
+  tag.textContent = `${TASTE_WORD[shot.taste] || 'Taste'}${shot.strength && shot.strength !== 'good' ? ` · ${shot.strength}` : ''}`;
+  tag.className = `taste-tag ${shot.taste || ''}`;
+  tag.setAttribute('aria-expanded', pickOpen ? 'true' : 'false');
+  ask.setAttribute('aria-expanded', pickOpen ? 'true' : 'false');
+  document.getElementById('coachAction').textContent = adv.status === 'dialed' ? '★ Dialed in – keep this recipe' : adv.action.label;
 
   const apply = document.getElementById('coachApply');
   const bean = activeBean();
   const g = adv.action.apply && adv.action.apply.grind;
   const canApply = !!(g && bean && shot.bean_id === bean.id && bean.grind !== g && shot.id === (cachedShots[0] || {}).id);
   apply.hidden = !canApply;
-  if (canApply) apply.textContent = `Set grind ${g} for next shot`;
+  if (canApply) apply.textContent = `Set ${g}`;
+  if (document.getElementById('coachWhy').open) renderCoachWhy(shot);
+}
 
-  document.getElementById('coachWhy').hidden = !_coachWhyOpen;
-  const whyBtn = document.getElementById('coachWhyBtn');
-  whyBtn.setAttribute('aria-expanded', _coachWhyOpen ? 'true' : 'false');
-  whyBtn.classList.toggle('open', _coachWhyOpen);
-  if (_coachWhyOpen) renderCoachWhy(shot);
+function toggleTastePick() {
+  if (!_coachShot) return;
+  _tasteOpenFor = _tasteOpenFor === _coachShot.id ? null : _coachShot.id;
+  syncCoach(_coachShot);
+}
+
+function openCoachWhy() {
+  if (!_coachShot) return;
+  renderCoachWhy(_coachShot);
+  openSheet('coachWhy');
 }
 
 function renderCoachWhy(shot) {
   const adv = shot.advice;
+  document.getElementById('coachDetail').textContent = adv.status === 'needs_taste'
+    ? 'Rate the taste first: it decides the next step.'
+    : `${adv.action.label}. ${adv.action.detail || ''}`.trim();
   const ul = document.getElementById('coachChecks');
   ul.replaceChildren(...adv.checks.map(c => {
     const li = document.createElement('li');
@@ -297,10 +401,7 @@ function renderCoachWhy(shot) {
   ch.replaceChildren();
   const head = document.createElement('div');
   head.className = 'm-lbl';
-  if (!shot.bean_id) {
-    head.textContent = 'Add beans to compare shots of the same coffee.';
-    ch.appendChild(head);
-  } else if (!adv.changes.length) {
+  if (!adv.changes.length) {
     const older = cachedShots.some(s => s.bean_id === shot.bean_id && s.started_at < shot.started_at);
     head.textContent = older ? `Same recipe as the last ${shot.bean_name || 'bean'} shot.` : `First shot of ${shot.bean_name || 'these beans'}.`;
     ch.appendChild(head);
@@ -338,7 +439,7 @@ function renderCoachWhy(shot) {
 function openShotRecipeForm(shot) {
   const cs = document.getElementById('coachShot');
   cs.replaceChildren();
-  const mk = (label, el) => { const l = document.createElement('label'); l.className = 'bean-field'; l.append(label, el); return l; };
+  const mk = (label, el) => { const l = document.createElement('label'); l.className = 'field'; l.append(label, el); return l; };
   const sel = document.createElement('select');
   sel.add(new Option('No beans', ''));
   _dial.beans.forEach(b => sel.add(new Option(b.name, b.id)));
@@ -347,31 +448,23 @@ function openShotRecipeForm(shot) {
   dose.type = 'number'; dose.step = '0.1'; dose.min = '5'; dose.max = '30'; dose.inputMode = 'decimal';
   dose.value = shot.dose_in_g ? Number(shot.dose_in_g).toFixed(1) : '';
   const grind = document.createElement('input');
-  grind.type = 'text'; grind.maxLength = 12; grind.value = shot.grind || '';
-  const grid = document.createElement('div');
-  grid.className = 'bean-grid';
-  grid.append(mk('Beans', sel), mk('Dose in (g)', dose), mk('Grind', grind));
+  grind.type = 'text'; grind.maxLength = 12; grind.inputMode = 'decimal'; grind.value = shot.grind || '';
+  const row = document.createElement('div');
+  row.className = 'field-row';
+  row.append(mk('Dose in (g)', dose), mk('Grind', grind));
   const save = document.createElement('button');
-  save.type = 'button'; save.className = 'primary'; save.textContent = 'Save for this shot';
+  save.type = 'button'; save.className = 'primary sheet-save'; save.textContent = 'Save for this shot';
   save.onclick = async () => {
     try {
       await postDialIn('shot-recipe', { id: shot.id, bean_id: sel.value, dose_in_g: dose.value, grind: grind.value });
       toast('Shot corrected');
+      closeSheet('coachWhy');
       fetchShotHistory();
     } catch (e) {
       toast(`Could not save: ${e.message}`);
     }
   };
-  const acts = document.createElement('div');
-  acts.className = 'actions';
-  acts.appendChild(save);
-  cs.append(grid, acts);
-}
-
-function toggleCoachWhy() {
-  _coachWhyOpen = !_coachWhyOpen;
-  try { localStorage.setItem('bridge.coachWhyOpen', _coachWhyOpen ? '1' : '0'); } catch (_) {}
-  if (_coachShot) syncCoach(_coachShot);
+  cs.append(mk('Beans', sel), row, save);
 }
 
 async function rateShot(kind, value) {
@@ -379,6 +472,8 @@ async function rateShot(kind, value) {
   const current = kind === 'taste' ? _coachShot.taste : _coachShot.strength;
   const payload = { id: _coachShot.id };
   payload[kind] = current === value ? null : value;  // tap again to clear
+  // a fresh taste collapses the picker so the next step shows; strength keeps it open
+  if (kind === 'taste' && payload.taste) _tasteOpenFor = null;
   try {
     await postDialIn('rate', payload);
     await fetchShotHistory();
@@ -402,5 +497,7 @@ async function applyCoach() {
   }
 }
 
-try { _coachWhyOpen = localStorage.getItem('bridge.coachWhyOpen') === '1'; } catch (_) {}
+try { _coachEnabled = localStorage.getItem('bridge.coachOn') !== '0'; } catch (_) {}
+wireSheet('beanSheet');
+wireSheet('coachWhy');
 loadDialIn();

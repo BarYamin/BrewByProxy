@@ -130,6 +130,9 @@ class Bean:
             return None
 
 
+DEFAULT_BEAN_NAME = "House beans"
+
+
 @dataclass
 class BeanLibrary:
     """Beans with their current recipe, the active bean, and the grinder's direction (beans.json)."""
@@ -140,7 +143,7 @@ class BeanLibrary:
     finer_is_lower: bool = True
 
     @classmethod
-    def load(cls, path: Optional[Path]) -> "BeanLibrary":
+    def _read(cls, path: Optional[Path]) -> "BeanLibrary":
         lib = cls(path=path)
         if path is None or not path.exists():
             return lib
@@ -153,6 +156,37 @@ class BeanLibrary:
         lib.active_id = raw.get("active_id") if any(b.bean_id == raw.get("active_id") for b in lib.beans) else None
         lib.finer_is_lower = bool(raw.get("finer_is_lower", True))
         return lib
+
+    @classmethod
+    def load(cls, path: Optional[Path]) -> "BeanLibrary":
+        lib = cls._read(path)
+        if lib._ensure_active():
+            lib.save()
+        return lib
+
+    def _ensure_active(self, now: Optional[datetime] = None) -> bool:
+        """There is always an active bean: people who never set up beans brew one "House beans".
+
+        Returns True when the library changed (an open bean was selected or the default created).
+        """
+        current = self.active
+        if current is not None and not current.archived:
+            return False
+        open_beans = [b for b in self.beans if not b.archived]
+        if open_beans:
+            self.active_id = open_beans[0].bean_id
+            return True
+        recipe = current or (self.beans[0] if self.beans else None)
+        bean = Bean(
+            bean_id=uuid.uuid4().hex[:12],
+            name=DEFAULT_BEAN_NAME,
+            dose_in_g=recipe.dose_in_g if recipe else None,
+            grind=recipe.grind if recipe else "",
+            created_at=(now or datetime.now()).isoformat(timespec="seconds"),
+        )
+        self.beans.insert(0, bean)
+        self.active_id = bean.bean_id
+        return True
 
     def save(self) -> None:
         if self.path is None:
@@ -211,20 +245,20 @@ class BeanLibrary:
             bean.grind = _clean_text(req.get("grind"), MAX_GRIND)
         if "archived" in req:
             bean.archived = bool(req.get("archived"))
-            if bean.archived and self.active_id == bean.bean_id:
-                self.active_id = None
+        self._ensure_active()
         self.save()
         return bean
 
     def select(self, bean_id: Optional[str]) -> Optional[Bean]:
         if bean_id and self.get(bean_id) is None:
             raise ValueError("Unknown bean")
-        self.active_id = bean_id or None
-        bean = self.active
-        if bean is not None and bean.archived:
+        bean = self.get(bean_id)
+        if bean is not None:
+            self.active_id = bean.bean_id
             bean.archived = False
+        self._ensure_active()
         self.save()
-        return bean
+        return self.active
 
     def record_rating(self, shot: dict[str, Any]) -> None:
         """Keeps the bean's best shot in sync with a (re-)rated shot: balanced + good/unset strength."""

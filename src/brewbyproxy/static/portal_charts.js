@@ -560,7 +560,7 @@ function renderSelectedShot() {
 
     if (s.taste) {
       const tasteDot = document.createElement('span');
-      tasteDot.className = `taste-tag ${s.taste}`;
+      tasteDot.className = `taste-tag-sm ${s.taste}`;
       tasteDot.textContent = s.taste;
       tasteDot.title = `Tasted ${s.taste}${s.strength ? `, ${s.strength}` : ''}`;
       row.append(meta, tasteDot, b);

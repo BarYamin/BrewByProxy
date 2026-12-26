@@ -11,7 +11,7 @@ from typing import Any, Optional
 import pytest
 
 from brewbyproxy import dial_in, main, web_server
-from brewbyproxy.dial_in import BeanLibrary, advise, brew_ratio, decorate_history, step_grind
+from brewbyproxy.dial_in import DEFAULT_BEAN_NAME, BeanLibrary, advise, brew_ratio, decorate_history, step_grind
 from brewbyproxy.shot_tracker import ShotRecord, ShotTracker, render_shots_csv
 
 TODAY = date(2026, 12, 26)
@@ -71,15 +71,32 @@ def test_bean_library_create_select_archive_and_persist(tmp_path) -> None:
     lib.select(guji.bean_id)
     assert lib.recipe_snapshot()["grind"] == "14"  # switching beans switches the recipe
     lib.upsert({"id": guji.bean_id, "archived": True})
-    assert lib.active_id is None and lib.recipe_snapshot() == {}
+    assert lib.active_id == brazil.bean_id  # finishing the active bag falls back to an open bean
     lib.finer_is_lower = False
     lib.save()
 
     again = BeanLibrary.load(path)
-    assert [b.name for b in again.beans] == ["Brazil", "Ethiopia Guji"]
+    assert [b.name for b in again.beans] == ["Brazil", "Ethiopia Guji", "House beans"]
     assert again.get(guji.bean_id).archived and again.finer_is_lower is False
     status = again.to_status(TODAY)
     assert status["beans"][1]["age_days"] == 12
+
+
+def test_everyone_starts_with_house_beans(tmp_path) -> None:
+    """No setup needed: the default bean is active from the start, so shots always share one bean."""
+    path = tmp_path / "beans.json"
+    lib = BeanLibrary.load(path)
+    house = lib.active
+    assert house is not None and house.name == DEFAULT_BEAN_NAME and path.exists()
+    assert lib.recipe_snapshot()["bean_id"] == house.bean_id
+    assert BeanLibrary.load(path).active_id == house.bean_id  # created once, not on every start
+    lib.upsert({"id": house.bean_id, "dose_in_g": "18", "grind": "12"})
+    lib.upsert({"id": house.bean_id, "archived": True})  # last open bag finished
+    fresh = lib.active
+    assert fresh.bean_id != house.bean_id and (fresh.name, fresh.dose_in_g, fresh.grind) == (DEFAULT_BEAN_NAME, 18.0, "12")
+    lib.select(None)
+    assert lib.active_id == fresh.bean_id  # never "no beans"
+    assert BeanLibrary.load(None).active.name == DEFAULT_BEAN_NAME
 
 
 @pytest.mark.parametrize(
@@ -277,10 +294,18 @@ def test_daemon_wires_bean_library_into_shots_status_and_portal() -> None:
     assert "shot_tracker.recipe_provider = beans.recipe_snapshot" in src
     assert '"dial_in": _dial_in_status()' in src and "get_shots=_decorated_shots" in src
     html = web_server.PORTAL_HTML
-    for el_id in ("beanChip", "beanSheet", "beanSelect", "coach", "coachWhy", "coachApply", "coachStrength"):
+    for el_id in ("beanChip", "beanList", "beanEditView", "coach", "tasteAsk", "tastePick", "coachApply", "coachStrength"):
         assert f'id="{el_id}"' in html
-    assert 'id="beanSheet" hidden' in html and 'id="coach" hidden' in html and 'id="coachWhy" hidden' in html
-    assert "[hidden] { display: none !important; }" in html  # chips/flex rows must still hide
+    # beans and the "why" details live in native bottom sheets; the taste row starts collapsed
+    assert '<dialog class="sheet" id="beanSheet"' in html and '<dialog class="sheet" id="coachWhy"' in html
+    assert 'id="coach" hidden' in html and 'id="tastePick" hidden' in html and 'id="coachNext" hidden' in html
+    assert "[hidden] { display: none !important; }" in html  # flex rows must still hide
+    # phones: no sideways scrolling, no iOS focus zoom (fields >= 16px)
+    css = (web_server._STATIC_DIR / "portal.css").read_text(encoding="utf-8")
+    assert "html, body { overflow-x: clip; }" in css
+    assert "select, textarea { font-size: 16px !important; }" in css
+    js = (web_server._STATIC_DIR / "portal_dialin.js").read_text(encoding="utf-8")
+    assert "localStorage.getItem('bridge.coachOn') !== '0'" in js  # the coach can be switched off
     assert "portal_dialin.js" in web_server._PORTAL_JS_PARTS
     assert "syncDialInStatus(d);" in html and "syncCoach(shot);" in html
 
