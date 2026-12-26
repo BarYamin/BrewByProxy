@@ -17,8 +17,36 @@
 <div class="wrap">
   <header>
     <h1 id="portalTitle">BrewByProxy</h1>
-    <span class="ver" id="ver">BrewByProxy</span>
+    <button type="button" class="conn-strip" id="connStrip" aria-expanded="false" aria-controls="connDetails"
+            title="Connection details" onclick="toggleConnDetails()">
+      <span class="conn-pill"><span class="dot" id="bkDot"></span><span id="bkPill">Scale</span></span>
+      <span class="conn-pill"><span class="dot" id="lmDot"></span><span id="lmPill">Mini</span></span>
+      <span class="conn-caret" aria-hidden="true">▾</span>
+    </button>
   </header>
+
+  <div class="card conn-card" id="connDetails" hidden>
+    <div class="row">
+      <span class="dot" id="bkDotDetail"></span>
+      <div class="info">
+        <strong id="bkTitle">BOOKOO Scale</strong>
+        <div class="sub" id="bkSub">Loading...</div>
+        <a class="quick-link" id="pairShortcut" style="display:none" onclick="switchTab('scale')">Pair a BOOKOO scale →</a>
+      </div>
+    </div>
+    <div class="row">
+      <span class="dot" id="lmDotDetail"></span>
+      <div class="info">
+        <strong id="lmTitle">Linea Mini (LMZ-BREWBYPROXY)</strong>
+        <div class="sub" id="lmSub">Loading...</div>
+      </div>
+    </div>
+    <dl class="conn-debug" id="connDebug"></dl>
+    <div class="conn-foot">
+      <span class="ver" id="ver">BrewByProxy</span>
+      <button type="button" class="chart-btn" onclick="copyConnDebug()">Copy</button>
+    </div>
+  </div>
 
   <nav class="tabs" role="tablist" aria-label="Bridge sections">
     <button class="tab-btn active" role="tab" aria-selected="true" data-tab="live" onclick="switchTab('live')">Live</button>
@@ -44,25 +72,6 @@
         <button class="primary" id="tareBtn" onclick="tareScale()">Tare</button>
         <button id="tareStartBtn" data-cap="timer" onclick="tareStartScale()" disabled>Tare + Start</button>
         <button class="danger" id="shutdownBtn" data-cap="power_off" onclick="shutdownScale()" disabled>Power Off</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>Connection Status</h2>
-      <div class="row">
-        <span class="dot" id="bkDot"></span>
-        <div class="info">
-          <strong id="bkTitle">BOOKOO Scale</strong>
-          <div class="sub" id="bkSub">Loading...</div>
-          <a class="quick-link" id="pairShortcut" style="display:none" onclick="switchTab('scale')">Pair a BOOKOO scale →</a>
-        </div>
-      </div>
-      <div class="row">
-        <span class="dot" id="lmDot"></span>
-        <div class="info">
-          <strong id="lmTitle">Linea Mini (LMZ-BREWBYPROXY)</strong>
-          <div class="sub" id="lmSub">Loading...</div>
-        </div>
       </div>
     </div>
 

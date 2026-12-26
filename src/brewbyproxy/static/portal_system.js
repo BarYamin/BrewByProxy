@@ -257,27 +257,7 @@ async function openRawLogs() {
 async function copyLogs() {
   const txt = document.getElementById('logBox').textContent || '';
   if (!txt) { toast('Log is empty'); return; }
-  try {
-    if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(txt);
-      toast('Copied log to clipboard');
-      return;
-    }
-  } catch (e) {}
-  try {
-    const ta = document.createElement('textarea');
-    ta.value = txt;
-    ta.setAttribute('readonly', '');
-    ta.style.position = 'fixed';
-    ta.style.top = '-9999px';
-    document.body.appendChild(ta);
-    ta.focus();
-    ta.select();
-    ta.setSelectionRange(0, txt.length);
-    const ok = document.execCommand('copy');
-    document.body.removeChild(ta);
-    if (ok) { toast('Copied log to clipboard'); return; }
-  } catch (e) {}
+  if (await copyText(txt)) { toast('Copied log to clipboard'); return; }
   openRawLogs();
 }
 

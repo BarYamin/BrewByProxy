@@ -238,6 +238,7 @@ async def run_daemon(
                 "bound_mac": bookoo_client.bound_mac,
                 "bound_name": bookoo_client.bound_name,
                 "scanning": bookoo_client.is_scanning,
+                "rssi": bookoo_client.last_rssi,
                 "standby_minutes": session.standby_minutes,
                 "buzzer_level": session.buzzer_level,
                 "flow_smoothing": session.flow_smoothing,

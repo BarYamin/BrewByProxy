@@ -232,6 +232,11 @@ class BaseScaleClient:
     def is_scanning(self) -> bool:
         return self._scanning
 
+    @property
+    def last_rssi(self) -> Optional[int]:
+        """RSSI (dBm) of the bound scale's advertisement in the last discovery scan, or None."""
+        return self._last_rssi
+
     def start(self) -> None:
         self._running = True
         self._loop_task = asyncio.create_task(self._connection_loop(), name=f"{self.SCALE_TYPE}-loop")

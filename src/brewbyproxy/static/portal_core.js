@@ -170,6 +170,132 @@ function syncScaleDriverUi(bk) {
   }
 }
 
+const CONN_OPEN_KEY = 'bridge.connDetailsOpen';
+let _connDebugText = '';
+
+function setConnDetailsOpen(open) {
+  const panel = document.getElementById('connDetails');
+  const strip = document.getElementById('connStrip');
+  if (!panel || !strip) return;
+  panel.hidden = !open;
+  strip.setAttribute('aria-expanded', open ? 'true' : 'false');
+  strip.classList.toggle('open', open);
+}
+
+function toggleConnDetails() {
+  const open = document.getElementById('connDetails').hidden;
+  setConnDetailsOpen(open);
+  try { localStorage.setItem(CONN_OPEN_KEY, open ? '1' : '0'); } catch (_) {}
+}
+
+function restoreConnDetails() {
+  let open = false;
+  try { open = localStorage.getItem(CONN_OPEN_KEY) === '1'; } catch (_) {}
+  setConnDetailsOpen(open);
+}
+
+function connDebugRows(d) {
+  const bk = d.bookoo || {};
+  const mini = d.mini || {};
+  const caps = bk.capabilities || {};
+  const relRem = bk.released_remaining_s || 0;
+  const yn = v => (v ? 'yes' : 'no');
+  let scaleState = 'not paired';
+  if (relRem > 0) scaleState = `released (${fmtCountdown(relRem)} left)`;
+  else if (bk.connected && bk.fresh) scaleState = 'connected, streaming';
+  else if (bk.connected) scaleState = 'connected, no fresh weight';
+  else if (bk.scanning) scaleState = 'scanning';
+  else if (bk.bound_mac) scaleState = 'waiting for scale';
+  let miniState = 'standby (not advertising)';
+  if (mini.connected) miniState = mini.streaming ? `connected, streaming ${mini.stream_hz} Hz` : 'connected';
+  else if (mini.client_subscribed) miniState = 'subscribed, awaiting IDENTIFY';
+  else if (mini.advertising) miniState = 'advertising';
+  const rows = [
+    ['Scale', `${bk.display_name || _scaleBrand} (${bk.scale_type || _scaleType})`],
+    ['Scale state', scaleState],
+    ['Scale name', bk.bound_name || '—'],
+    ['Scale MAC', bk.bound_mac || '—'],
+    ['Scale RSSI', (bk.rssi !== null && bk.rssi !== undefined) ? `${bk.rssi} dBm (last scan)` : '—'],
+    ['Battery', (bk.battery !== null && bk.battery !== undefined && bk.bound_mac) ? `${bk.battery}%` : '—'],
+    ['Flow source', caps.native_flow === false ? 'estimated from weight' : 'scale'],
+  ];
+  if (bk.firmware_version) rows.push(['Scale firmware', `v${bk.firmware_version}${bk.model ? ` (${bk.model})` : ''}`]);
+  if (caps.modes !== false && bk.cmd_notify_subscribed !== undefined) rows.push(['0xFF12 notify', yn(bk.cmd_notify_subscribed)]);
+  rows.push(
+    ['Mini state', miniState],
+    ['Advertised as', mini.advertise_name || '—'],
+    ['Bridge BLE MAC', mini.static_mac || '—'],
+    ['LM BBW mode', yn(mini.lm_bbw)],
+    ['Notify transport', mini.notify_transport || '—'],
+    ['Scale off', mini.keepalive_when_off ? '0.00 g keepalive' : 'Smart Standby'],
+    ['BLE debug log', yn(mini.ble_debug)],
+  );
+  return rows;
+}
+
+function syncConnStrip(d) {
+  const bk = d.bookoo || {};
+  const mini = d.mini || {};
+  const relRem = bk.released_remaining_s || 0;
+  const bkDot = document.getElementById('bkDot');
+  const lmDot = document.getElementById('lmDot');
+  document.getElementById('bkDotDetail').className = bkDot.className;
+  document.getElementById('lmDotDetail').className = lmDot.className;
+  let bkPill = 'No scale';
+  if (relRem > 0) bkPill = `${_scaleBrand} released`;
+  else if (bk.connected && bk.fresh) bkPill = `${_scaleBrand} ${bk.battery}%`;
+  else if (bk.bound_mac) bkPill = `${_scaleBrand} …`;
+  document.getElementById('bkPill').textContent = bkPill;
+  let lmPill = 'Mini standby';
+  if (mini.connected) lmPill = 'Mini';
+  else if (mini.client_subscribed || mini.advertising) lmPill = 'Mini …';
+  document.getElementById('lmPill').textContent = lmPill;
+  document.getElementById('connStrip').title =
+    `${document.getElementById('bkSub').textContent} | ${document.getElementById('lmSub').textContent}`;
+  const rows = connDebugRows(d);
+  _connDebugText = rows.map(([k, v]) => `${k}: ${v}`).join('\n');
+  const dl = document.getElementById('connDebug');
+  if (dl.dataset.txt !== _connDebugText) {
+    dl.dataset.txt = _connDebugText;
+    dl.replaceChildren(...rows.flatMap(([k, v]) => {
+      const dt = document.createElement('dt'); dt.textContent = k;
+      const dd = document.createElement('dd'); dd.textContent = v;
+      return [dt, dd];
+    }));
+  }
+}
+
+async function copyText(txt) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(txt);
+      return true;
+    }
+  } catch (e) {}
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-9999px';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    ta.setSelectionRange(0, txt.length);
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function copyConnDebug() {
+  toast(await copyText(_connDebugText) ? 'Copied connection details' : 'Copy failed');
+}
+
+restoreConnDetails();
+
 async function poll() {
   try {
     const r = await fetch('/api/status', { cache: 'no-store' });
@@ -509,6 +635,7 @@ function applyStatus(d) {
         if (atBottom) lb.scrollTop = lb.scrollHeight;
       }
     }
+    syncConnStrip(d);
     _activeBrewLive = !!(d.active_shot || (d.mini && d.mini.timer_running));
     if (d.active_shot && (d.active_shot.state === 'brewing' || d.active_shot.state === 'settling')) {
       renderLiveExtraction(d.active_shot);
