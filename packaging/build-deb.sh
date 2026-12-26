@@ -105,6 +105,24 @@ if [[ -d "${LEGACY_STATE_DIR}" || -f "${LEGACY_ENV_FILE}" || -d "${LEGACY_INSTAL
   echo "Migrated legacy bookoo-lm-pi state/config into ${STATE_DIR} and cleaned old artifacts."
 fi
 
+# Migrate legacy default hostname bookoo-bridge -> brewbyproxy (never touches custom hostnames)
+CURRENT_HOSTNAME="$(hostname 2>/dev/null || cat /etc/hostname 2>/dev/null || true)"
+if [[ "${CURRENT_HOSTNAME}" == "bookoo-bridge" ]]; then
+  if command -v hostnamectl >/dev/null 2>&1 && [[ -d /run/systemd/system ]]; then
+    hostnamectl set-hostname brewbyproxy 2>/dev/null || true
+  else
+    printf 'brewbyproxy\n' > /etc/hostname 2>/dev/null || true
+    hostname brewbyproxy 2>/dev/null || true
+  fi
+  if [[ -f /etc/hosts ]]; then
+    sed -i -E 's/\bbookoo-bridge\b/brewbyproxy/g' /etc/hosts 2>/dev/null || true
+  fi
+  if [[ -d /run/systemd/system ]]; then
+    systemctl restart avahi-daemon 2>/dev/null || true
+  fi
+  echo "Migrated hostname bookoo-bridge -> brewbyproxy (mDNS: brewbyproxy.local)."
+fi
+
 # Configure BlueZ for permanent static public MAC + fast reconnect out of standby
 if [[ -f "${BT_CONF}" ]]; then
   cp -n "${BT_CONF}" "${BT_CONF}.bak" || true
@@ -166,8 +184,8 @@ if [[ -d /run/systemd/system ]]; then
   echo "============================================================"
   echo " BrewByProxy is installed and running!"
   echo " Static BLE MAC : ${BT_MAC:-check bluetoothctl show}"
-  echo " Advertise Name : LMZ-BOOKOO (configurable in portal)"
-  echo " Web Portal     : http://$(hostname).local"
+  echo " Advertise Name : LMZ-BREWBYPROXY (configurable in portal)"
+  echo " Web Portal     : http://brewbyproxy.local"
   echo " Config file    : ${ENV_FILE}"
   echo " Live logs      : sudo journalctl -u brewbyproxy -f"
   echo "============================================================"

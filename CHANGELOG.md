@@ -8,9 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 - **Rebranded & migrated to `BrewByProxy` (`v2.0.0`):**
-  - Renamed the repository, Python package (`brewbyproxy`), Debian package (`brewbyproxy_<ver>_all.deb`), systemd unit (`brewbyproxy.service`), config/state paths (`/etc/default/brewbyproxy`, `/var/lib/brewbyproxy`, `/opt/brewbyproxy`), and Home Assistant HACS integration (`custom_components/brewbyproxy` + `brewbyproxy-shot-card`).
+  - Renamed the repository, Python package (`brewbyproxy`), Debian package (`brewbyproxy_<ver>_all.deb`), systemd unit (`brewbyproxy.service`), config/state paths (`/etc/default/brewbyproxy`, `/var/lib/brewbyproxy`, `/opt/brewbyproxy`), Web Portal titles (`BrewByProxy`), default BLE name (`LMZ-BREWBYPROXY` for fresh installs), and Home Assistant HACS integration (`custom_components/brewbyproxy` + `brewbyproxy-shot-card`).
+  - Added automatic mDNS advertisement (`mdns.py` publishing `_http._tcp` **`BrewByProxy`** and `brewbyproxy.local` via Avahi D-Bus) plus automatic legacy hostname migration (`bookoo-bridge` → `brewbyproxy` in `postinst` and `install.sh`, without touching custom hostnames).
   - Added automatic in-place migration from legacy `bookoo-lm-pi` installs (`Replaces`/`Conflicts`/`Provides: bookoo-lm-pi` + `postinst` migration of `state.json`, `auth.json`, `shots.json`, and `/etc/default/bookoo-lm-pi` with `GITHUB_REPO` updated to `BarYamin/BrewByProxy`), automatically cleaning up legacy `/opt/bookoo-lm-pi`, `/var/lib/bookoo-lm-pi`, `/etc/default/bookoo-lm-pi`, and `bookoo-lm-bridge.service` artifacts.
-  - Kept default `ADVERTISE_NAME=LMZ-BOOKOO`, `SCALE_MAC`/`BOOKOO_MAC` env support, and `state.json` schema backwards-compatible so existing Linea Mini & scale pairings continue working seamlessly.
+  - Preserved existing saved `ADVERTISE_NAME`, `SCALE_MAC`/`BOOKOO_MAC` env support, and `state.json` schema so migrated Linea Mini & scale pairings continue working seamlessly.
 
 ## [1.5.35] - 2026-12-26
 

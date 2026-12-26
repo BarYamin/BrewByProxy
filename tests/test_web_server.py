@@ -930,6 +930,10 @@ def test_web_portal_static_assets_packaged_and_valid_js() -> None:
     assert "/* __PORTAL_JS__ */" not in ws.PORTAL_HTML
     assert "/* __AUTH_JS__ */" not in ws.PORTAL_HTML
     assert "/* __AUTH_JS__ */" not in ws.UNLOCK_HTML
+    assert "<title>BrewByProxy</title>" in ws.PORTAL_HTML
+    assert '<h1 id="portalTitle">BrewByProxy</h1>' in ws.PORTAL_HTML
+    assert "<title>Unlock · BrewByProxy</title>" in ws.UNLOCK_HTML
+    assert "<h1>BrewByProxy</h1>" in ws.UNLOCK_HTML
 
     node = shutil.which("node")
     if node:

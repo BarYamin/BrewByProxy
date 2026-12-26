@@ -18,6 +18,7 @@ from . import scale_registry
 from .bluez_gatt import LineaMiniBluezServer
 from .diagnostics import build_diagnostics_bundle, collect_bluetooth_probe
 from .hci_monitor import HciDisconnectMonitor
+from .mdns import MdnsAdvertiser
 from .ota_updater import DEFAULT_CHANNEL, DEFAULT_GITHUB_REPO, OtaUpdater, normalize_channel
 from .portal_auth import PortalAuthManager
 from .scale_fw_checker import ScaleFirmwareChecker
@@ -543,7 +544,11 @@ async def run_daemon(
     hci_monitor.start()
     await lm_server.start()
     bookoo_client.start()
-    await web_server.start()
+    bound_web_port = await web_server.start()
+    mdns_adv: Optional[MdnsAdvertiser] = None
+    if bound_web_port:
+        mdns_adv = MdnsAdvertiser(port=bound_web_port)
+        await mdns_adv.start()
     ota.start_polling()
     if scale_caps.firmware_check:
         scale_fw.start_polling()
@@ -553,10 +558,10 @@ async def run_daemon(
     except Exception:
         _ble_deps = "bleak=?, dbus-fast=?"
     log.info(
-        "%s <-> Linea Mini bridge running (adapter=%s, scale=%s, name=%s, %s)",
+        "BrewByProxy running (scale=%s/%s, adapter=%s, name=%s, %s)",
         scale_driver.display_name,
-        adapter,
         scale_driver.scale_type,
+        adapter,
         lm_server.advertise_name,
         _ble_deps,
     )
@@ -564,9 +569,11 @@ async def run_daemon(
     try:
         await stop_event.wait()
     finally:
-        log.info("Shutting down bridge...")
+        log.info("Shutting down BrewByProxy...")
         await scale_fw.stop_polling()
         await ota.stop_polling()
+        if mdns_adv is not None:
+            await mdns_adv.stop()
         await web_server.stop()
         await bookoo_client.stop()
         await lm_server.stop()
@@ -593,7 +600,7 @@ def cli() -> None:
     parser.add_argument(
         "--name",
         default=os.environ.get("ADVERTISE_NAME", acaia.DEFAULT_ADVERTISE_NAME),
-        help="BLE local name to advertise (default: LMZ-BOOKOO)",
+        help="BLE local name to advertise (default: LMZ-BREWBYPROXY)",
     )
     parser.add_argument(
         "--adapter",

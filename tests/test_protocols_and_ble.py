@@ -406,3 +406,85 @@ def test_hci_monitor_parsing_and_diagnostics() -> None:
     client._unexpected_drop_at = 100.0
     assert client._in_hot_reconnect_window(now=150.0) is True
     assert client._in_hot_reconnect_window(now=225.0) is False
+
+
+@pytest.mark.asyncio
+async def test_mdns_advertiser_publishes_http_service_and_host_alias() -> None:
+    from dbus_fast import Message, MessageType
+    from brewbyproxy.mdns import (
+        AVAHI_ENTRY_GROUP_IFACE,
+        AVAHI_PUBLISH_NO_REVERSE,
+        AVAHI_SERVER_IFACE,
+        MdnsAdvertiser,
+    )
+
+    class _FakeAvahiBus:
+        def __init__(self, fail_connect: bool = False) -> None:
+            self.calls: list[tuple[str, str, str, list[object]]] = []
+            self.disconnected = False
+            self._fail = fail_connect
+
+        async def call(self, msg: Message) -> Message:
+            self.calls.append((msg.path, msg.interface, msg.member, list(msg.body)))
+            if self._fail:
+                return Message(
+                    message_type=MessageType.ERROR,
+                    error_name="org.freedesktop.DBus.Error.ServiceUnknown",
+                    reply_serial=1,
+                    signature="s",
+                    body=["Avahi unavailable"],
+                )
+            if msg.member == "EntryGroupNew":
+                return Message(
+                    message_type=MessageType.METHOD_RETURN,
+                    reply_serial=1,
+                    signature="o",
+                    body=["/Client0/EntryGroup1"],
+                )
+            return Message(message_type=MessageType.METHOD_RETURN, reply_serial=1)
+
+        def disconnect(self) -> None:
+            self.disconnected = True
+
+    # 1. Host with non-brewbyproxy hostname publishes BOTH _http._tcp service AND brewbyproxy.local A record
+    bus1 = _FakeAvahiBus()
+    adv1 = MdnsAdvertiser(
+        port=80,
+        bus_factory=lambda: bus1,  # type: ignore[arg-type]
+        get_hostname=lambda: "raspberrypi",
+        get_lan_ipv4=lambda: "192.168.1.42",
+    )
+    assert await adv1.start() is True
+    assert adv1.active is True
+    assert adv1.published_host_alias is True
+    assert [m for _, _, m, _ in bus1.calls] == ["EntryGroupNew", "AddService", "AddAddress", "Commit"]
+    svc_body = bus1.calls[1][3]
+    assert svc_body[3] == "BrewByProxy" and svc_body[4] == "_http._tcp" and svc_body[7] == 80
+    addr_body = bus1.calls[2][3]
+    assert addr_body[2] == AVAHI_PUBLISH_NO_REVERSE
+    assert addr_body[3] == "brewbyproxy.local"
+    assert addr_body[4] == "192.168.1.42"
+    await adv1.stop()
+    assert bus1.calls[-1][1:3] == (AVAHI_ENTRY_GROUP_IFACE, "Free")
+    assert bus1.disconnected is True
+
+    # 2. Host already named brewbyproxy publishes _http._tcp only (no duplicate AddAddress)
+    bus2 = _FakeAvahiBus()
+    adv2 = MdnsAdvertiser(
+        port=8080,
+        bus_factory=lambda: bus2,  # type: ignore[arg-type]
+        get_hostname=lambda: "brewbyproxy.local",
+        get_lan_ipv4=lambda: "192.168.1.42",
+    )
+    assert await adv2.start() is True
+    assert adv2.published_host_alias is False
+    assert [m for _, _, m, _ in bus2.calls] == ["EntryGroupNew", "AddService", "Commit"]
+    await adv2.stop()
+
+    # 3. Missing Avahi daemon fails gracefully without raising
+    bus3 = _FakeAvahiBus(fail_connect=True)
+    adv3 = MdnsAdvertiser(port=80, bus_factory=lambda: bus3)  # type: ignore[arg-type]
+    assert await adv3.start() is False
+    assert adv3.active is False
+    assert bus3.disconnected is True
+    assert bus3.calls[0][1:3] == (AVAHI_SERVER_IFACE, "EntryGroupNew")
