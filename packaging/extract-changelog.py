@@ -131,7 +131,7 @@ def build_release_notes(
 
     parts.append(
         "### Install / Upgrade\n"
-        "- **Existing Pi:** Open `http://bookoo-bridge.local` → **System** → **Check Latest** → **Pull & Install**.\n"
+        "- **Existing Pi:** Open your Web Portal (e.g. `http://brewbyproxy.local` or `http://bookoo-bridge.local`) → **System** → **Check Latest** → **Pull & Install**.\n"
         "- **Fresh install / CLI:**\n"
         f"  ```bash\n  {install_cmd}\n  ```"
     )
@@ -146,7 +146,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Extract structured release notes for a GitHub Release.")
     parser.add_argument("--tag", required=True, help="Release tag (e.g. v1.5.28 or v1.5.29-beta.1)")
     parser.add_argument("--changelog", default="CHANGELOG.md", help="Path to CHANGELOG.md")
-    parser.add_argument("--repo", default="BarYamin/bookoo-lm-pi", help="GitHub owner/repo")
+    parser.add_argument("--repo", default="BarYamin/BrewByProxy", help="GitHub owner/repo")
     parser.add_argument("--channel", default="stable", choices=("stable", "beta"))
     args = parser.parse_args(argv)
 

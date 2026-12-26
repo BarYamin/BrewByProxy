@@ -1,10 +1,16 @@
 # Changelog
 
-All notable changes to **BOOKOO ↔ Linea Mini Bridge for Raspberry Pi** (`bookoo-lm-pi`) are documented in this file.
+All notable changes to **BrewByProxy** (formerly `bookoo-lm-pi`) are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+### Changed
+- **Rebranded & migrated to `BrewByProxy` (`v2.0.0`):**
+  - Renamed the repository, Python package (`brewbyproxy`), Debian package (`brewbyproxy_<ver>_all.deb`), systemd unit (`brewbyproxy.service`), config/state paths (`/etc/default/brewbyproxy`, `/var/lib/brewbyproxy`, `/opt/brewbyproxy`), and Home Assistant HACS integration (`custom_components/brewbyproxy` + `brewbyproxy-shot-card`).
+  - Added automatic in-place migration from legacy `bookoo-lm-pi` installs (`Replaces`/`Conflicts`/`Provides: bookoo-lm-pi` + `postinst` migration of `state.json`, `auth.json`, `shots.json`, and `/etc/default/bookoo-lm-pi` with `GITHUB_REPO` updated to `BarYamin/BrewByProxy`), automatically cleaning up legacy `/opt/bookoo-lm-pi`, `/var/lib/bookoo-lm-pi`, `/etc/default/bookoo-lm-pi`, and `bookoo-lm-bridge.service` artifacts.
+  - Kept default `ADVERTISE_NAME=LMZ-BOOKOO`, `SCALE_MAC`/`BOOKOO_MAC` env support, and `state.json` schema backwards-compatible so existing Linea Mini & scale pairings continue working seamlessly.
 
 ## [1.5.35] - 2026-12-26
 
@@ -108,7 +114,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 - **Home Assistant SSE stability:** Switched the Pi `/api/events` stream to RFC-compliant HTTP/1.1 chunked transfer encoding and updated the HACS coordinator to use a direct `asyncio` TCP stream with cached IPv4 mDNS fallback, resolving 10-second SSE timeouts in Home Assistant Core.
 
-[Unreleased]: https://github.com/BarYamin/bookoo-lm-pi/compare/v1.5.35...HEAD
+[Unreleased]: https://github.com/BarYamin/BrewByProxy/compare/v1.5.35...HEAD
 [1.5.35]: https://github.com/BarYamin/bookoo-lm-pi/compare/v1.5.34...v1.5.35
 [1.5.34]: https://github.com/BarYamin/bookoo-lm-pi/compare/v1.5.33...v1.5.34
 [1.5.33]: https://github.com/BarYamin/bookoo-lm-pi/compare/v1.5.32...v1.5.33

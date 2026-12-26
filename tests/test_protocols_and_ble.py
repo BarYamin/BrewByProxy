@@ -7,9 +7,9 @@ import sys
 
 import pytest
 
-from bookoo_lm_pi import acaia_protocol as acaia
-from bookoo_lm_pi import bookoo_protocol as bookoo
-from bookoo_lm_pi.bluez_gatt import (
+from brewbyproxy import acaia_protocol as acaia
+from brewbyproxy import bookoo_protocol as bookoo
+from brewbyproxy.bluez_gatt import (
     GATT_CHAR_IFACE,
     GATT_SERVICE_IFACE,
     FastLmzAdvertisement,
@@ -17,7 +17,7 @@ from bookoo_lm_pi.bluez_gatt import (
     build_lmz_adv_payloads,
     build_lunar_gatt_app,
 )
-from bookoo_lm_pi.state_machine import BridgeSession
+from brewbyproxy.state_machine import BridgeSession
 from helpers import make_bookoo_frame
 
 
@@ -224,12 +224,12 @@ async def test_acquire_notify_direct_socket_delivers_frames_and_cleans_up_on_hup
     import os
     from pathlib import Path
     from dbus_fast import Variant
-    from bookoo_lm_pi.bluez_gatt import NotifyGattCharacteristic
+    from brewbyproxy.bluez_gatt import NotifyGattCharacteristic
 
     events: list[str] = []
     ch = NotifyGattCharacteristic(
-        path="/com/bookoolm/bridge/service1/char0",
-        service_path="/com/bookoolm/bridge/service1",
+        path="/com/brewbyproxy/bridge/service1/char0",
+        service_path="/com/brewbyproxy/bridge/service1",
         uuid=acaia.CHAR_NOTIFY_UUID,
         flags=["notify", "read", "write"],
         start_notify_cb=lambda: events.append("start"),
@@ -268,7 +268,7 @@ async def test_acquire_notify_direct_socket_delivers_frames_and_cleans_up_on_hup
 
 
 def test_build_hci_set_adv_data_cmd_sets_zero_dbm_tx_power() -> None:
-    from bookoo_lm_pi.bluez_gatt import build_hci_set_adv_data_cmd, build_lmz_adv_payloads
+    from brewbyproxy.bluez_gatt import build_hci_set_adv_data_cmd, build_lmz_adv_payloads
 
     adv, _ = build_lmz_adv_payloads("LMZ-B00K00")
     cmd = build_hci_set_adv_data_cmd("0", adv)
@@ -298,7 +298,7 @@ def test_build_hci_set_adv_data_cmd_sets_zero_dbm_tx_power() -> None:
 @pytest.mark.skipif(not sys.platform.startswith("linux"), reason="needs Linux-only select.epoll")
 async def test_run_probe_cmd_provides_epollable_stdin_and_strips_ansi() -> None:
     import sys
-    from bookoo_lm_pi.diagnostics import _run_probe_cmd
+    from brewbyproxy.diagnostics import _run_probe_cmd
 
     # Mirrors BlueZ btmgmt's bt_shell_attach(0): epoll_ctl(ADD, stdin) fails with
     # EPERM on /dev/null but succeeds on an open stdin pipe.
@@ -316,9 +316,9 @@ async def test_run_probe_cmd_provides_epollable_stdin_and_strips_ansi() -> None:
 
 def test_hci_monitor_parsing_and_diagnostics() -> None:
     import struct
-    from bookoo_lm_pi.bookoo_client import BookooBleClient
-    from bookoo_lm_pi.diagnostics import build_diagnostics_bundle
-    from bookoo_lm_pi.hci_monitor import HciDisconnectMonitor, hci_reason_label
+    from brewbyproxy.bookoo_client import BookooBleClient
+    from brewbyproxy.diagnostics import build_diagnostics_bundle
+    from brewbyproxy.hci_monitor import HciDisconnectMonitor, hci_reason_label
 
     now = [100.0]
     mon = HciDisconnectMonitor(

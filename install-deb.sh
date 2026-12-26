@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO="${GITHUB_REPO:-BarYamin/bookoo-lm-pi}"
+REPO="${GITHUB_REPO:-BarYamin/BrewByProxy}"
 CHANNEL="${CHANNEL:-stable}"
 VERSION="${VERSION:-latest}"
 

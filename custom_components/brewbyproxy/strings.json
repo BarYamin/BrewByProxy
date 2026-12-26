@@ -1,0 +1,40 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to BrewByProxy",
+        "description": "Enter the URL or hostname of your Raspberry Pi BrewByProxy. Leave Portal Password blank unless you enabled Portal Access Lock on the Pi.",
+        "data": {
+          "host": "Bridge URL or Hostname",
+          "access_token": "Portal Password (optional)"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure BrewByProxy",
+        "description": "Update the bridge URL or Portal Password without losing any entities or history. Leave Portal Password blank if the bridge is unlocked.",
+        "data": {
+          "host": "Bridge URL or Hostname",
+          "access_token": "Portal Password (optional)"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Authenticate BrewByProxy",
+        "description": "The bridge at {host} has Portal Access Lock enabled. Enter your Portal Password to reconnect.",
+        "data": {
+          "access_token": "Portal Password"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Unable to reach the bridge at that address. Verify the Pi is online and port 80 is reachable.",
+      "invalid_auth": "Authentication failed. Check your Portal Password.",
+      "invalid_response": "The host responded, but did not return valid BrewByProxy status JSON.",
+      "unknown": "Unexpected error while validating the bridge."
+    },
+    "abort": {
+      "already_configured": "This BrewByProxy is already configured.",
+      "reauth_successful": "Re-authentication was successful.",
+      "reconfigure_successful": "Configuration updated successfully."
+    }
+  }
+}

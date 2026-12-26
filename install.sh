@@ -7,11 +7,16 @@ if [[ "${EUID}" -ne 0 ]]; then
 fi
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-INSTALL_DIR="/opt/bookoo-lm-pi"
-STATE_DIR="/var/lib/bookoo-lm-pi"
-ENV_FILE="/etc/default/bookoo-lm-pi"
-SERVICE_FILE="/etc/systemd/system/bookoo-lm-bridge.service"
+INSTALL_DIR="/opt/brewbyproxy"
+STATE_DIR="/var/lib/brewbyproxy"
+ENV_FILE="/etc/default/brewbyproxy"
+SERVICE_FILE="/etc/systemd/system/brewbyproxy.service"
 BT_CONF="/etc/bluetooth/main.conf"
+
+LEGACY_INSTALL_DIR="/opt/bookoo-lm-pi"
+LEGACY_STATE_DIR="/var/lib/bookoo-lm-pi"
+LEGACY_ENV_FILE="/etc/default/bookoo-lm-pi"
+MIGRATION_MARKER="${STATE_DIR}/.migrated_from_bookoo_lm_pi"
 
 echo "==> Installing system dependencies (BlueZ + Python venv)..."
 apt-get update -qq
@@ -61,40 +66,72 @@ EOF
 systemctl daemon-reload
 systemctl enable bluetooth
 
-echo "==> Installing bookoo-lm-pi into ${INSTALL_DIR}..."
 mkdir -p "${INSTALL_DIR}" "${STATE_DIR}"
+chmod 0700 "${STATE_DIR}"
+
+# Migrate legacy bookoo-lm-pi state/config and clean up older artifacts if present
+if [[ -d "${LEGACY_STATE_DIR}" || -f "${LEGACY_ENV_FILE}" || -d "${LEGACY_INSTALL_DIR}" || -f "/etc/systemd/system/bookoo-lm-bridge.service" ]]; then
+  echo "==> Migrating legacy bookoo-lm-pi installation to BrewByProxy..."
+  systemctl disable --now bookoo-lm-bridge.service 2>/dev/null || true
+  rm -f /etc/systemd/system/bookoo-lm-bridge.service /lib/systemd/system/bookoo-lm-bridge.service
+  if [[ -d "${LEGACY_STATE_DIR}" && ! -f "${MIGRATION_MARKER}" ]]; then
+    for item in "${LEGACY_STATE_DIR}"/*; do
+      [[ -e "${item}" ]] || continue
+      base="$(basename "${item}")"
+      [[ "${base}" == "ota" ]] && continue
+      if [[ ! -e "${STATE_DIR}/${base}" ]]; then
+        cp -a "${item}" "${STATE_DIR}/${base}"
+      fi
+    done
+    [[ -f "${STATE_DIR}/auth.json" ]] && chmod 0600 "${STATE_DIR}/auth.json"
+    date -u +"%Y-%m-%dT%H:%M:%SZ" > "${MIGRATION_MARKER}"
+    chmod 0600 "${MIGRATION_MARKER}"
+  fi
+  if [[ -f "${LEGACY_ENV_FILE}" && ! -f "${ENV_FILE}" ]]; then
+    sed -E \
+      -e 's|^([[:space:]]*GITHUB_REPO[[:space:]]*=[[:space:]]*)BarYamin/bookoo-lm-pi([[:space:]]*)$|\1BarYamin/BrewByProxy\2|I' \
+      -e 's|bookoo-lm-bridge|brewbyproxy|g' \
+      "${LEGACY_ENV_FILE}" > "${ENV_FILE}"
+    chmod 0644 "${ENV_FILE}"
+    rm -f "${LEGACY_ENV_FILE}"
+  fi
+  rm -rf "${LEGACY_STATE_DIR}" "${LEGACY_INSTALL_DIR}"
+fi
+
+echo "==> Installing BrewByProxy into ${INSTALL_DIR}..."
+rm -rf "${INSTALL_DIR}/src"
 cp -r "${REPO_DIR}/src" "${REPO_DIR}/pyproject.toml" "${REPO_DIR}/README.md" "${INSTALL_DIR}/"
 
 if [[ ! -d "${INSTALL_DIR}/.venv" ]]; then
   python3 -m venv "${INSTALL_DIR}/.venv"
 fi
 "${INSTALL_DIR}/.venv/bin/pip" install --upgrade pip >/dev/null
-"${INSTALL_DIR}/.venv/bin/pip" install --no-cache-dir "${INSTALL_DIR}"
+"${INSTALL_DIR}/.venv/bin/pip" install --no-cache-dir --upgrade --upgrade-strategy eager "${INSTALL_DIR}"
 
 if [[ ! -f "${ENV_FILE}" ]]; then
-  cp "${REPO_DIR}/systemd/bookoo-lm-pi.env.example" "${ENV_FILE}"
+  cp "${REPO_DIR}/systemd/brewbyproxy.env.example" "${ENV_FILE}"
   chmod 644 "${ENV_FILE}"
 fi
 
 echo "==> Installing and starting systemd service..."
-cp "${REPO_DIR}/systemd/bookoo-lm-bridge.service" "${SERVICE_FILE}"
+cp "${REPO_DIR}/systemd/brewbyproxy.service" "${SERVICE_FILE}"
 systemctl daemon-reload
-systemctl enable bookoo-lm-bridge.service
+systemctl enable brewbyproxy.service
 # Restart bluetoothd (new config) only while the bridge is stopped: restarting it under a live scale
 # link can leave BlueZ with a stale "Connected" device (see bluez_recovery.py). Keeps downtime short.
-systemctl stop bookoo-lm-bridge.service 2>/dev/null || true
+systemctl stop brewbyproxy.service 2>/dev/null || true
 systemctl restart bluetooth
-systemctl restart bookoo-lm-bridge.service
+systemctl restart brewbyproxy.service
 
 sleep 2
 BT_MAC="$(bluetoothctl show 2>/dev/null | awk '/Controller /{print $2; exit}' || true)"
 
 echo ""
 echo "============================================================"
-echo " BOOKOO <-> Linea Mini Bridge is installed and running!"
+echo " BrewByProxy is installed and running!"
 echo " Static BLE MAC : ${BT_MAC:-check bluetoothctl show}"
-echo " Advertise Name : LMZ-BOOKOO"
+echo " Advertise Name : LMZ-BOOKOO (configurable in portal)"
 echo " Web Portal     : http://$(hostname).local"
 echo " Config file    : ${ENV_FILE}"
-echo " Live logs      : sudo journalctl -u bookoo-lm-bridge -f"
+echo " Live logs      : sudo journalctl -u brewbyproxy -f"
 echo "============================================================"

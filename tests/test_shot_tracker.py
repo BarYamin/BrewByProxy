@@ -7,9 +7,9 @@ import sys
 
 import pytest
 
-from bookoo_lm_pi import acaia_protocol as acaia
-from bookoo_lm_pi import bookoo_protocol as bookoo
-from bookoo_lm_pi.bluez_gatt import (
+from brewbyproxy import acaia_protocol as acaia
+from brewbyproxy import bookoo_protocol as bookoo
+from brewbyproxy.bluez_gatt import (
     GATT_CHAR_IFACE,
     GATT_SERVICE_IFACE,
     FastLmzAdvertisement,
@@ -17,12 +17,12 @@ from bookoo_lm_pi.bluez_gatt import (
     build_lmz_adv_payloads,
     build_lunar_gatt_app,
 )
-from bookoo_lm_pi.state_machine import BridgeSession
+from brewbyproxy.state_machine import BridgeSession
 
 
 def test_shot_tracker_captures_drip_tail_early_lift_flushes_and_persistence(tmp_path) -> None:
     from datetime import datetime, timezone
-    from bookoo_lm_pi.shot_tracker import ShotTracker
+    from brewbyproxy.shot_tracker import ShotTracker
 
     now = [100.0]
     wall_n = [0]
@@ -103,7 +103,7 @@ def test_shot_tracker_captures_drip_tail_early_lift_flushes_and_persistence(tmp_
 
 
 def test_shot_dial_in_and_channeling_classifications() -> None:
-    from bookoo_lm_pi.shot_tracker import classify_shot, detect_channeling
+    from brewbyproxy.shot_tracker import classify_shot, detect_channeling
 
     # Steady flow -> no channeling
     steady = [(4.0 + i * 0.5, 1.5) for i in range(40)]
@@ -156,8 +156,8 @@ def _record_real_bbw_shot(
 @pytest.mark.asyncio
 async def test_experimental_bbt_gate_target_dose_parsing_and_reference_curve(tmp_path) -> None:
     from datetime import datetime, timezone
-    from bookoo_lm_pi.shot_tracker import ShotTracker
-    from bookoo_lm_pi.web_server import PORTAL_HTML, PortalCallbacks, WebPortalServer
+    from brewbyproxy.shot_tracker import ShotTracker
+    from brewbyproxy.web_server import PORTAL_HTML, PortalCallbacks, WebPortalServer
 
     now = [100.0]
     n_wall = [0]
@@ -202,7 +202,7 @@ async def test_experimental_bbt_gate_target_dose_parsing_and_reference_curve(tmp
     assert ref.reference_shots == 3
 
     # Flow-slope-aware cutoff adapts cleanly between short (16s) and long (40s) target times
-    from bookoo_lm_pi.shot_tracker import BbtCurveSynthesizer
+    from brewbyproxy.shot_tracker import BbtCurveSynthesizer
 
     synth_fast = BbtCurveSynthesizer(clock=lambda: now[0])
     synth_fast.start(36.0, 16.0, False, True, ref)
@@ -301,7 +301,7 @@ async def test_experimental_bbt_gate_target_dose_parsing_and_reference_curve(tmp
 
 
 def test_shot_tracker_10hz_physical_flow_regression_and_legacy_fallback(tmp_path) -> None:
-    from bookoo_lm_pi.shot_tracker import ShotTracker, _derive_flow_series, render_shot_svg
+    from brewbyproxy.shot_tracker import ShotTracker, _derive_flow_series, render_shot_svg
 
     now = [0.0]
     tracker = ShotTracker(shots_file=tmp_path / "shots.json", clock=lambda: now[0])
@@ -357,7 +357,7 @@ def test_shot_tracker_10hz_physical_flow_regression_and_legacy_fallback(tmp_path
 
 
 def test_shot_tracker_separates_initial_surge_from_steady_peak_flow(tmp_path) -> None:
-    from bookoo_lm_pi.shot_tracker import ShotRecord, ShotTracker, render_shots_csv
+    from brewbyproxy.shot_tracker import ShotRecord, ShotTracker, render_shots_csv
 
     now = [0.0]
     tracker = ShotTracker(shots_file=tmp_path / "shots.json", clock=lambda: now[0])

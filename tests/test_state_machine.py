@@ -7,9 +7,9 @@ import sys
 
 import pytest
 
-from bookoo_lm_pi import acaia_protocol as acaia
-from bookoo_lm_pi import bookoo_protocol as bookoo
-from bookoo_lm_pi.bluez_gatt import (
+from brewbyproxy import acaia_protocol as acaia
+from brewbyproxy import bookoo_protocol as bookoo
+from brewbyproxy.bluez_gatt import (
     GATT_CHAR_IFACE,
     GATT_SERVICE_IFACE,
     FastLmzAdvertisement,
@@ -17,7 +17,7 @@ from bookoo_lm_pi.bluez_gatt import (
     build_lmz_adv_payloads,
     build_lunar_gatt_app,
 )
-from bookoo_lm_pi.state_machine import BridgeSession
+from brewbyproxy.state_machine import BridgeSession
 from helpers import make_bookoo_frame
 
 
@@ -99,7 +99,7 @@ def test_bridge_session_full_bbw_lifecycle_and_freshness_gating() -> None:
 
 @pytest.mark.asyncio
 async def test_unidentified_client_watchdog_disconnects_stale_central_and_keeps_bookoo() -> None:
-    from bookoo_lm_pi.bluez_gatt import DBUS_OM_IFACE, DEVICE_IFACE, LineaMiniBluezServer
+    from brewbyproxy.bluez_gatt import DBUS_OM_IFACE, DEVICE_IFACE, LineaMiniBluezServer
 
     disconnected_paths: list[str] = []
 
@@ -177,7 +177,7 @@ async def test_unidentified_client_watchdog_disconnects_stale_central_and_keeps_
 
 @pytest.mark.asyncio
 async def test_unidentified_client_watchdog_cancelled_by_identify() -> None:
-    from bookoo_lm_pi.bluez_gatt import LineaMiniBluezServer
+    from brewbyproxy.bluez_gatt import LineaMiniBluezServer
 
     called = False
 
@@ -261,8 +261,8 @@ def test_post_tare_zero_hold_suppresses_stale_cup_weight_and_releases_on_zero() 
 
 @pytest.mark.asyncio
 async def test_standby_auto_shutdown_fires_only_after_stop_stream_and_grace_period() -> None:
-    from bookoo_lm_pi.bluez_gatt import LineaMiniBluezServer
-    from bookoo_lm_pi.web_server import PORTAL_HTML
+    from brewbyproxy.bluez_gatt import LineaMiniBluezServer
+    from brewbyproxy.web_server import PORTAL_HTML
 
     assert "Auto power-off BOOKOO when Linea Mini enters standby" in PORTAL_HTML
     assert "auto_shutdown_on_standby" in PORTAL_HTML
@@ -330,7 +330,7 @@ async def test_standby_auto_shutdown_fires_only_after_stop_stream_and_grace_peri
 @pytest.mark.asyncio
 async def test_priority_tx_queue_paces_tare_ack_and_yields_weight_stream() -> None:
     import time as _time
-    from bookoo_lm_pi.bluez_gatt import LineaMiniBluezServer
+    from brewbyproxy.bluez_gatt import LineaMiniBluezServer
 
     sent: list[tuple[float, bytes]] = []
 
@@ -384,12 +384,12 @@ def test_idle_keepalive_throttles_to_5hz_and_jumps_to_20hz_with_live_bookoo() ->
     assert session.effective_stream_interval_ms() == 50
 
     # Service unit disables Wi-Fi power_save on Pi Zero 2 W combo radio
-    svc_text = (Path(__file__).resolve().parents[1] / "systemd" / "bookoo-lm-bridge.service").read_text()
+    svc_text = (Path(__file__).resolve().parents[1] / "systemd" / "brewbyproxy.service").read_text()
     assert "iw dev wlan0 set power_save off" in svc_text
 
 
 def test_first_drop_timer_arms_on_valve_and_triggers_at_configured_threshold() -> None:
-    from bookoo_lm_pi.web_server import PORTAL_HTML, WebPortalServer
+    from brewbyproxy.web_server import PORTAL_HTML, WebPortalServer
 
     assert "Start scale timer on 1st drop" in PORTAL_HTML
     assert "firstDropInput" in PORTAL_HTML
@@ -510,7 +510,7 @@ def test_duplicate_timer_start_retry_preserves_virtual_timer() -> None:
 
 
 def test_mid_shot_start_and_tare_retry_storm_only_executes_once(tmp_path) -> None:
-    from bookoo_lm_pi.shot_tracker import ShotTracker
+    from brewbyproxy.shot_tracker import ShotTracker
 
     now = [1000.0]
     tracker = ShotTracker(shots_file=tmp_path / "shots.json", clock=lambda: now[0])
@@ -601,9 +601,9 @@ def test_mid_shot_start_and_tare_retry_storm_only_executes_once(tmp_path) -> Non
 
 def test_bookoo_ready_chime_bbw_bbt_continuous_mute_and_midshot(tmp_path) -> None:
     from types import SimpleNamespace
-    from bookoo_lm_pi.bookoo_client import BookooBleClient
-    from bookoo_lm_pi.shot_tracker import ShotRecord, ShotTracker
-    from bookoo_lm_pi.web_server import PORTAL_HTML
+    from brewbyproxy.bookoo_client import BookooBleClient
+    from brewbyproxy.shot_tracker import ShotRecord, ShotTracker
+    from brewbyproxy.web_server import PORTAL_HTML
 
     assert 'id="readyChimeCheck"' in PORTAL_HTML
     assert "toggleReadyChime(" in PORTAL_HTML
@@ -734,8 +734,8 @@ def test_empty_flush_auto_resets_timer_while_protecting_real_shots_and_choked_ab
 
 @pytest.mark.asyncio
 async def test_smart_standby_offline_bookoo_no_fake_acks_zombie_disconnect_and_direct_fallback() -> None:
-    from bookoo_lm_pi.bluez_gatt import LineaMiniBluezServer
-    from bookoo_lm_pi.bookoo_client import BookooBleClient
+    from brewbyproxy.bluez_gatt import LineaMiniBluezServer
+    from brewbyproxy.bookoo_client import BookooBleClient
 
     now = [100.0]
     session = BridgeSession(clock=lambda: now[0])
@@ -807,7 +807,7 @@ async def test_smart_standby_offline_bookoo_no_fake_acks_zombie_disconnect_and_d
 
 
 def test_platter_tap_detector_triple_tap_and_false_positive_rejection() -> None:
-    from bookoo_lm_pi.tap_detector import PlatterTapDetector
+    from brewbyproxy.tap_detector import PlatterTapDetector
 
     det = PlatterTapDetector()
 
@@ -873,8 +873,8 @@ def test_platter_tap_detector_triple_tap_and_false_positive_rejection() -> None:
 @pytest.mark.asyncio
 async def test_session_triple_tap_chime_suppression_sse_and_ha_event() -> None:
     from pathlib import Path
-    from bookoo_lm_pi.bookoo_client import BookooBleClient
-    from bookoo_lm_pi.web_server import PORTAL_HTML, WebPortalServer
+    from brewbyproxy.bookoo_client import BookooBleClient
+    from brewbyproxy.web_server import PORTAL_HTML, WebPortalServer
 
     now = [100.0]
     session = BridgeSession(clock=lambda: now[0])
@@ -934,7 +934,7 @@ async def test_session_triple_tap_chime_suppression_sse_and_ha_event() -> None:
     k3 = WebPortalServer._event_change_key({"bookoo": {"tap_gestures_enabled": False, "last_tap_event": {"seq": 1}}, "mini": {}})
     assert k1 != k2 and k2 != k3
 
-    cc_dir = Path(__file__).resolve().parents[1] / "custom_components" / "bookoo_lm_pi"
+    cc_dir = Path(__file__).resolve().parents[1] / "custom_components" / "brewbyproxy"
     assert "Platform.EVENT" in (cc_dir / "const.py").read_text(encoding="utf-8")
     event_src = (cc_dir / "event.py").read_text(encoding="utf-8")
     assert "BookooScaleTapEvent" in event_src
@@ -945,9 +945,9 @@ async def test_session_triple_tap_chime_suppression_sse_and_ha_event() -> None:
 
 @pytest.mark.asyncio
 async def test_cup_auto_tare_detector_and_session_brew_safety() -> None:
-    from bookoo_lm_pi.bookoo_client import BookooBleClient
-    from bookoo_lm_pi.tap_detector import CupAutoTareDetector
-    from bookoo_lm_pi.web_server import PORTAL_HTML, WebPortalServer
+    from brewbyproxy.bookoo_client import BookooBleClient
+    from brewbyproxy.tap_detector import CupAutoTareDetector
+    from brewbyproxy.web_server import PORTAL_HTML, WebPortalServer
 
     det = CupAutoTareDetector()
 
@@ -1038,7 +1038,7 @@ async def test_cup_auto_tare_detector_and_session_brew_safety() -> None:
 
 
 def test_skip_redundant_bookoo_tare_when_already_zeroed_and_stable(tmp_path) -> None:
-    from bookoo_lm_pi.shot_tracker import ShotTracker
+    from brewbyproxy.shot_tracker import ShotTracker
 
     now = [2000.0]
     tracker = ShotTracker(shots_file=tmp_path / "shots.json", clock=lambda: now[0])

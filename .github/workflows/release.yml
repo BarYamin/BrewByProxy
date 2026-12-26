@@ -61,7 +61,7 @@ jobs:
       - name: Generate SHA256 checksums
         run: |
           cd dist
-          sha256sum bookoo-lm-pi_*.deb > SHA256SUMS.txt
+          sha256sum brewbyproxy_*.deb > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Resolve release tag and channel
@@ -102,16 +102,16 @@ jobs:
           TAG="${{ steps.meta.outputs.tag }}"
           IS_PRE="${{ steps.meta.outputs.prerelease }}"
           if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" dist/bookoo-lm-pi_*.deb dist/SHA256SUMS.txt --clobber
+            gh release upload "${TAG}" dist/brewbyproxy_*.deb dist/SHA256SUMS.txt --clobber
             gh release edit "${TAG}" --notes-file release_notes.md
           elif [[ "${IS_PRE}" == "true" ]]; then
-            gh release create "${TAG}" dist/bookoo-lm-pi_*.deb dist/SHA256SUMS.txt \
-              --title "BOOKOO ↔ Linea Mini Bridge ${TAG} (Beta)" \
+            gh release create "${TAG}" dist/brewbyproxy_*.deb dist/SHA256SUMS.txt \
+              --title "BrewByProxy ${TAG} (Beta)" \
               --prerelease \
               --notes-file release_notes.md
           else
-            gh release create "${TAG}" dist/bookoo-lm-pi_*.deb dist/SHA256SUMS.txt \
-              --title "BOOKOO ↔ Linea Mini Bridge ${TAG}" \
+            gh release create "${TAG}" dist/brewbyproxy_*.deb dist/SHA256SUMS.txt \
+              --title "BrewByProxy ${TAG}" \
               --latest \
               --notes-file release_notes.md
           fi

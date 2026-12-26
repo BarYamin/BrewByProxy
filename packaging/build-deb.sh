@@ -3,7 +3,7 @@ set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VERSION="$(python3 -c 'import tomllib, pathlib; print(tomllib.loads(pathlib.Path("'"${REPO_DIR}"'/pyproject.toml").read_text())["project"]["version"])')"
-PKG_NAME="bookoo-lm-pi"
+PKG_NAME="brewbyproxy"
 DIST_DIR="${REPO_DIR}/dist"
 STAGE_DIR="$(mktemp -d)"
 trap 'rm -rf "${STAGE_DIR}"' EXIT
@@ -11,20 +11,20 @@ trap 'rm -rf "${STAGE_DIR}"' EXIT
 mkdir -p \
   "${DIST_DIR}" \
   "${STAGE_DIR}/DEBIAN" \
-  "${STAGE_DIR}/opt/bookoo-lm-pi" \
+  "${STAGE_DIR}/opt/brewbyproxy" \
   "${STAGE_DIR}/etc/default" \
   "${STAGE_DIR}/lib/systemd/system"
 
 # Copy application source (excluding caches)
-cp -r "${REPO_DIR}/src" "${STAGE_DIR}/opt/bookoo-lm-pi/"
-find "${STAGE_DIR}/opt/bookoo-lm-pi" -type d -name "__pycache__" -exec rm -rf {} +
-cp "${REPO_DIR}/pyproject.toml" "${REPO_DIR}/README.md" "${STAGE_DIR}/opt/bookoo-lm-pi/"
+cp -r "${REPO_DIR}/src" "${STAGE_DIR}/opt/brewbyproxy/"
+find "${STAGE_DIR}/opt/brewbyproxy" -type d -name "__pycache__" -exec rm -rf {} +
+cp "${REPO_DIR}/pyproject.toml" "${REPO_DIR}/README.md" "${STAGE_DIR}/opt/brewbyproxy/"
 
 # Copy default config (marked as conffile so upgrades preserve user edits) and systemd unit
-cp "${REPO_DIR}/systemd/bookoo-lm-pi.env.example" "${STAGE_DIR}/etc/default/bookoo-lm-pi"
-chmod 0644 "${STAGE_DIR}/etc/default/bookoo-lm-pi"
-cp "${REPO_DIR}/systemd/bookoo-lm-bridge.service" "${STAGE_DIR}/lib/systemd/system/bookoo-lm-bridge.service"
-chmod 0644 "${STAGE_DIR}/lib/systemd/system/bookoo-lm-bridge.service"
+cp "${REPO_DIR}/systemd/brewbyproxy.env.example" "${STAGE_DIR}/etc/default/brewbyproxy"
+chmod 0644 "${STAGE_DIR}/etc/default/brewbyproxy"
+cp "${REPO_DIR}/systemd/brewbyproxy.service" "${STAGE_DIR}/lib/systemd/system/brewbyproxy.service"
+chmod 0644 "${STAGE_DIR}/lib/systemd/system/brewbyproxy.service"
 
 cat > "${STAGE_DIR}/DEBIAN/control" <<EOF
 Package: ${PKG_NAME}
@@ -34,14 +34,17 @@ Priority: optional
 Architecture: all
 Maintainer: BarYamin <noreply@github.com>
 Depends: bluez, python3 (>= 3.10), python3-venv, python3-pip
-Description: Headless BLE bridge between BOOKOO scale and La Marzocco Linea Mini
- Always-on Bluetooth Low Energy bridge advertising LMZ-BOOKOO with a static
- public MAC on Raspberry Pi OS, relaying live weight (up to 20 Hz), auto-tare,
- and timer commands between a BOOKOO Mini/Ultra scale and a La Marzocco Linea Mini.
+Replaces: bookoo-lm-pi (<< 2.0.0)
+Conflicts: bookoo-lm-pi (<< 2.0.0)
+Provides: bookoo-lm-pi
+Description: BrewByProxy — Headless BLE scale proxy for La Marzocco Linea Mini
+ Always-on Bluetooth Low Energy scale proxy with a permanent static public MAC
+ on Raspberry Pi / Linux, relaying live weight (up to 20 Hz), auto-tare, timer
+ commands, shot telemetry, and Home Assistant integration for Brew-by-Weight.
 EOF
 
 cat > "${STAGE_DIR}/DEBIAN/conffiles" <<'EOF'
-/etc/default/bookoo-lm-pi
+/etc/default/brewbyproxy
 EOF
 
 cat > "${STAGE_DIR}/DEBIAN/postinst" <<'EOF'
@@ -52,11 +55,55 @@ if [[ "${1:-}" != "configure" ]]; then
   exit 0
 fi
 
-INSTALL_DIR="/opt/bookoo-lm-pi"
-STATE_DIR="/var/lib/bookoo-lm-pi"
+INSTALL_DIR="/opt/brewbyproxy"
+STATE_DIR="/var/lib/brewbyproxy"
+ENV_FILE="/etc/default/brewbyproxy"
 BT_CONF="/etc/bluetooth/main.conf"
 
+LEGACY_INSTALL_DIR="/opt/bookoo-lm-pi"
+LEGACY_STATE_DIR="/var/lib/bookoo-lm-pi"
+LEGACY_ENV_FILE="/etc/default/bookoo-lm-pi"
+MIGRATION_MARKER="${STATE_DIR}/.migrated_from_bookoo_lm_pi"
+
 mkdir -p "${STATE_DIR}"
+chmod 0700 "${STATE_DIR}"
+
+# Migrate legacy bookoo-lm-pi state, config, and clean up old system artifacts once
+if [[ -d "${LEGACY_STATE_DIR}" || -f "${LEGACY_ENV_FILE}" || -d "${LEGACY_INSTALL_DIR}" || -f "/etc/systemd/system/bookoo-lm-bridge.service" ]]; then
+  if [[ -d /run/systemd/system ]]; then
+    systemctl disable --now bookoo-lm-bridge.service 2>/dev/null || true
+  fi
+  rm -f /etc/systemd/system/bookoo-lm-bridge.service /lib/systemd/system/bookoo-lm-bridge.service
+
+  if [[ -d "${LEGACY_STATE_DIR}" && ! -f "${MIGRATION_MARKER}" ]]; then
+    for item in "${LEGACY_STATE_DIR}"/*; do
+      [[ -e "${item}" ]] || continue
+      base="$(basename "${item}")"
+      [[ "${base}" == "ota" ]] && continue
+      if [[ ! -e "${STATE_DIR}/${base}" ]]; then
+        cp -a "${item}" "${STATE_DIR}/${base}"
+      fi
+    done
+    if [[ -f "${STATE_DIR}/auth.json" ]]; then
+      chmod 0600 "${STATE_DIR}/auth.json"
+    fi
+    date -u +"%Y-%m-%dT%H:%M:%SZ" > "${MIGRATION_MARKER}"
+    chmod 0600 "${MIGRATION_MARKER}"
+  fi
+
+  if [[ -f "${LEGACY_ENV_FILE}" ]]; then
+    # Preserve user customizations from legacy /etc/default/bookoo-lm-pi and update default repo slug
+    sed -E \
+      -e 's|^([[:space:]]*GITHUB_REPO[[:space:]]*=[[:space:]]*)BarYamin/bookoo-lm-pi([[:space:]]*)$|\1BarYamin/BrewByProxy\2|I' \
+      -e 's|bookoo-lm-bridge|brewbyproxy|g' \
+      "${LEGACY_ENV_FILE}" > "${ENV_FILE}"
+    chmod 0644 "${ENV_FILE}"
+    rm -f "${LEGACY_ENV_FILE}"
+  fi
+
+  rm -rf "${LEGACY_STATE_DIR}" "${LEGACY_INSTALL_DIR}"
+  echo "Migrated legacy bookoo-lm-pi state/config into ${STATE_DIR} and cleaned old artifacts."
+fi
 
 # Configure BlueZ for permanent static public MAC + fast reconnect out of standby
 if [[ -f "${BT_CONF}" ]]; then
@@ -108,21 +155,21 @@ fi
 if [[ -d /run/systemd/system ]]; then
   systemctl daemon-reload
   systemctl enable bluetooth >/dev/null 2>&1 || true
-  systemctl stop bookoo-lm-bridge.service 2>/dev/null || true  # never restart bluetoothd under a live link
+  systemctl stop brewbyproxy.service 2>/dev/null || true  # never restart bluetoothd under a live link
   systemctl restart bluetooth || true
-  systemctl enable bookoo-lm-bridge.service
-  systemctl restart bookoo-lm-bridge.service
+  systemctl enable brewbyproxy.service
+  systemctl restart brewbyproxy.service
 
   sleep 2
   BT_MAC="$(bluetoothctl show 2>/dev/null | awk '/Controller /{print $2; exit}' || true)"
   echo ""
   echo "============================================================"
-  echo " BOOKOO <-> Linea Mini Bridge is installed and running!"
+  echo " BrewByProxy is installed and running!"
   echo " Static BLE MAC : ${BT_MAC:-check bluetoothctl show}"
-  echo " Advertise Name : LMZ-BOOKOO"
+  echo " Advertise Name : LMZ-BOOKOO (configurable in portal)"
   echo " Web Portal     : http://$(hostname).local"
-  echo " Config file    : /etc/default/bookoo-lm-pi"
-  echo " Live logs      : sudo journalctl -u bookoo-lm-bridge -f"
+  echo " Config file    : ${ENV_FILE}"
+  echo " Live logs      : sudo journalctl -u brewbyproxy -f"
   echo "============================================================"
 fi
 EOF
@@ -134,7 +181,7 @@ set -euo pipefail
 
 if [[ "${1:-}" == "remove" || "${1:-}" == "deconfigure" ]]; then
   if [[ -d /run/systemd/system ]]; then
-    systemctl disable --now bookoo-lm-bridge.service 2>/dev/null || true
+    systemctl disable --now brewbyproxy.service 2>/dev/null || true
   fi
 fi
 EOF
@@ -146,10 +193,10 @@ set -euo pipefail
 
 case "${1:-}" in
   remove)
-    rm -rf /opt/bookoo-lm-pi/.venv
+    rm -rf /opt/brewbyproxy/.venv
     ;;
   purge)
-    rm -rf /opt/bookoo-lm-pi /var/lib/bookoo-lm-pi
+    rm -rf /opt/brewbyproxy /var/lib/brewbyproxy
     ;;
 esac
 

@@ -7,9 +7,9 @@ import sys
 
 import pytest
 
-from bookoo_lm_pi import acaia_protocol as acaia
-from bookoo_lm_pi import bookoo_protocol as bookoo
-from bookoo_lm_pi.bluez_gatt import (
+from brewbyproxy import acaia_protocol as acaia
+from brewbyproxy import bookoo_protocol as bookoo
+from brewbyproxy.bluez_gatt import (
     GATT_CHAR_IFACE,
     GATT_SERVICE_IFACE,
     FastLmzAdvertisement,
@@ -17,14 +17,14 @@ from bookoo_lm_pi.bluez_gatt import (
     build_lmz_adv_payloads,
     build_lunar_gatt_app,
 )
-from bookoo_lm_pi.state_machine import BridgeSession
+from brewbyproxy.state_machine import BridgeSession
 from helpers import make_bookoo_frame
 
 
 def test_bookoo_filter_rejects_virtual_lmz_scales() -> None:
     from types import SimpleNamespace
 
-    from bookoo_lm_pi.bookoo_client import is_bookoo_advertisement
+    from brewbyproxy.bookoo_client import is_bookoo_advertisement
 
     lmz_dev = SimpleNamespace(address="67:D5:36:2A:80:6A", name="LMZ-BOOKOO")
     lmz_adv = SimpleNamespace(local_name="LMZ-BOOKOO", service_uuids=[acaia.SERVICE_UUID], rssi=-45)
@@ -38,7 +38,7 @@ def test_bookoo_filter_rejects_virtual_lmz_scales() -> None:
 @pytest.mark.asyncio
 async def test_bookoo_client_stops_ticking_timer_before_reset_and_start() -> None:
     from types import SimpleNamespace
-    from bookoo_lm_pi.bookoo_client import BookooBleClient
+    from brewbyproxy.bookoo_client import BookooBleClient
 
     session = BridgeSession()
     client = BookooBleClient(session=session)
@@ -77,7 +77,7 @@ async def test_bookoo_client_stops_ticking_timer_before_reset_and_start() -> Non
 @pytest.mark.asyncio
 async def test_bookoo_client_debounces_duplicate_tare_and_allows_forced_tare() -> None:
     from types import SimpleNamespace
-    from bookoo_lm_pi.bookoo_client import BookooBleClient
+    from brewbyproxy.bookoo_client import BookooBleClient
 
     session = BridgeSession()
     client = BookooBleClient(session=session)
@@ -113,7 +113,7 @@ async def test_bookoo_client_debounces_duplicate_tare_and_allows_forced_tare() -
 
 @pytest.mark.asyncio
 async def test_bookoo_client_scale_controls_and_release_window() -> None:
-    from bookoo_lm_pi.bookoo_client import BookooBleClient
+    from brewbyproxy.bookoo_client import BookooBleClient
 
     class FakeBleakClient:
         def __init__(self) -> None:
@@ -174,7 +174,7 @@ async def test_bookoo_client_scale_controls_and_release_window() -> None:
 @pytest.mark.asyncio
 async def test_bookoo_client_debounces_timer_start_and_protects_tare_settle() -> None:
     from types import SimpleNamespace
-    from bookoo_lm_pi.bookoo_client import BookooBleClient
+    from brewbyproxy.bookoo_client import BookooBleClient
 
     session = BridgeSession()
     client = BookooBleClient(session=session)
@@ -208,8 +208,8 @@ async def test_bookoo_client_debounces_timer_start_and_protects_tare_settle() ->
 async def test_persisted_last_battery_restore_live_status_push_and_forget_wipe(tmp_path) -> None:
     import json
     from pathlib import Path
-    from bookoo_lm_pi.bookoo_client import BookooBleClient
-    from bookoo_lm_pi.state_machine import DEFAULT_BATTERY_PERCENT
+    from brewbyproxy.bookoo_client import BookooBleClient
+    from brewbyproxy.state_machine import DEFAULT_BATTERY_PERCENT
 
     state_file = tmp_path / "state.json"
     state_file.write_text(
@@ -265,7 +265,7 @@ async def test_persisted_last_battery_restore_live_status_push_and_forget_wipe(t
     sensor_py = (
         Path(__file__).resolve().parents[1]
         / "custom_components"
-        / "bookoo_lm_pi"
+        / "brewbyproxy"
         / "sensor.py"
     ).read_text(encoding="utf-8")
     assert 'if not bookoo.get("connected"):\n        return None' in sensor_py
@@ -273,8 +273,8 @@ async def test_persisted_last_battery_restore_live_status_push_and_forget_wipe(t
 
 @pytest.mark.asyncio
 async def test_bookoo_manual_pairing_no_autobind_and_dropdown_ui(tmp_path) -> None:
-    from bookoo_lm_pi.bookoo_client import BookooBleClient
-    from bookoo_lm_pi.web_server import PORTAL_HTML
+    from brewbyproxy.bookoo_client import BookooBleClient
+    from brewbyproxy.web_server import PORTAL_HTML
 
     session = BridgeSession()
     state_file = tmp_path / "state.json"
@@ -306,8 +306,8 @@ async def test_bookoo_manual_pairing_no_autobind_and_dropdown_ui(tmp_path) -> No
 @pytest.mark.asyncio
 async def test_bookoo_ff12_mode_probe_parsing_and_api() -> None:
     import json
-    from bookoo_lm_pi.bookoo_client import BookooBleClient
-    from bookoo_lm_pi.web_server import PortalCallbacks, WebPortalServer
+    from brewbyproxy.bookoo_client import BookooBleClient
+    from brewbyproxy.web_server import PortalCallbacks, WebPortalServer
 
     # 1) Command packet bytes & XOR checksums
     assert bookoo.cmd_get_firmware_version() == bytes.fromhex("03 0A 0A 00 00 03")
@@ -473,7 +473,7 @@ async def test_bookoo_ff12_mode_probe_parsing_and_api() -> None:
 
 @pytest.mark.asyncio
 async def test_bbw_auto_guard_fw_aware_commands_and_ultra_features() -> None:
-    from bookoo_lm_pi.bookoo_client import BookooBleClient
+    from brewbyproxy.bookoo_client import BookooBleClient
 
     class _FakeBleClient:
         is_connected = True
@@ -572,9 +572,9 @@ async def test_bbw_auto_guard_fw_aware_commands_and_ultra_features() -> None:
 async def test_bookoo_instant_discovery_poweroff_keepalive_and_mode_poll_skip(monkeypatch) -> None:
     import time
     from types import SimpleNamespace
-    import bookoo_lm_pi.bookoo_client as bc_mod
-    from bookoo_lm_pi import bookoo_protocol as bookoo
-    from bookoo_lm_pi.bookoo_client import BookooBleClient
+    import brewbyproxy.bookoo_client as bc_mod
+    from brewbyproxy import bookoo_protocol as bookoo
+    from brewbyproxy.bookoo_client import BookooBleClient
 
     session = BridgeSession()
     client = BookooBleClient(session=session, pinned_mac="E4:31:B9:1E:6A:58")
@@ -677,9 +677,9 @@ async def test_bookoo_instant_discovery_poweroff_keepalive_and_mode_poll_skip(mo
 
 async def test_bookoo_mini_v151_fast_startup_protocol_client_and_endpoint() -> None:
     import json
-    from bookoo_lm_pi import bookoo_protocol as bookoo
-    from bookoo_lm_pi.bookoo_client import BookooBleClient
-    from bookoo_lm_pi.web_server import PORTAL_HTML, PortalCallbacks, WebPortalServer
+    from brewbyproxy import bookoo_protocol as bookoo
+    from brewbyproxy.bookoo_client import BookooBleClient
+    from brewbyproxy.web_server import PORTAL_HTML, PortalCallbacks, WebPortalServer
 
     # 1. Exact Mini v1.5.1 0x27 packets & checksums
     assert bookoo.cmd_get_fast_startup() == bytes([0x03, 0x0A, 0x27, 0xFF, 0x00, 0xD1])
@@ -751,8 +751,8 @@ async def test_bookoo_mini_v151_fast_startup_protocol_client_and_endpoint() -> N
 async def test_bookoo_touch_guard_and_labs_tab() -> None:
     """Mini v1.5.1+ 0x10 touch_guard wire format, 03 0C byte-18 decode, API, Labs tab, and green fw-ok badge."""
     import json
-    from bookoo_lm_pi.bookoo_client import BookooBleClient
-    from bookoo_lm_pi.web_server import PORTAL_HTML, PortalCallbacks, WebPortalServer
+    from brewbyproxy.bookoo_client import BookooBleClient
+    from brewbyproxy.web_server import PORTAL_HTML, PortalCallbacks, WebPortalServer
 
     # 1. Exact Mini v1.5.1 0x10 packets & checksums
     assert bookoo.cmd_set_touch_guard(False) == bytes([0x03, 0x0A, 0x10, 0x00, 0x00, 0x19])

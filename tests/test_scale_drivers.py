@@ -10,12 +10,12 @@ from typing import Optional
 
 import pytest
 
-from bookoo_lm_pi import acaia_protocol as acaia
-from bookoo_lm_pi import bluez_recovery
-from bookoo_lm_pi import bookoo_protocol as bookoo
-from bookoo_lm_pi import main, scale_base, scale_registry, web_server
-from bookoo_lm_pi.bookoo_client import BOOKOO_CAPABILITIES, BookooBleClient
-from bookoo_lm_pi.scale_base import (
+from brewbyproxy import acaia_protocol as acaia
+from brewbyproxy import bluez_recovery
+from brewbyproxy import bookoo_protocol as bookoo
+from brewbyproxy import main, scale_base, scale_registry, web_server
+from brewbyproxy.bookoo_client import BOOKOO_CAPABILITIES, BookooBleClient
+from brewbyproxy.scale_base import (
     BaseScaleClient,
     ScaleCapabilities,
     ScaleDriver,
@@ -23,7 +23,7 @@ from bookoo_lm_pi.scale_base import (
     ScaleMeasurement,
     is_virtual_bridge_name,
 )
-from bookoo_lm_pi.state_machine import BridgeSession
+from brewbyproxy.state_machine import BridgeSession
 
 BOOKOO_MAC = "E4:31:B9:1E:6A:58"
 MOCK_MAC = "AA:BB:CC:11:22:33"
@@ -167,7 +167,7 @@ async def test_mixed_scan_bind_switch_and_forget(monkeypatch, tmp_path, dummy_dr
             return found
 
     monkeypatch.setattr(scale_base, "BleakScanner", _FakeScanner)
-    from bookoo_lm_pi import bookoo_client
+    from brewbyproxy import bookoo_client
 
     monkeypatch.setattr(bookoo_client, "BleakScanner", _FakeScanner)
 

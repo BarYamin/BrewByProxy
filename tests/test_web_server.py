@@ -7,9 +7,9 @@ import sys
 
 import pytest
 
-from bookoo_lm_pi import acaia_protocol as acaia
-from bookoo_lm_pi import bookoo_protocol as bookoo
-from bookoo_lm_pi.bluez_gatt import (
+from brewbyproxy import acaia_protocol as acaia
+from brewbyproxy import bookoo_protocol as bookoo
+from brewbyproxy.bluez_gatt import (
     GATT_CHAR_IFACE,
     GATT_SERVICE_IFACE,
     FastLmzAdvertisement,
@@ -17,7 +17,7 @@ from bookoo_lm_pi.bluez_gatt import (
     build_lmz_adv_payloads,
     build_lunar_gatt_app,
 )
-from bookoo_lm_pi.state_machine import BridgeSession
+from brewbyproxy.state_machine import BridgeSession
 
 
 @pytest.mark.asyncio
@@ -25,7 +25,7 @@ async def test_web_portal_http_endpoints() -> None:
     import asyncio
     import json
 
-    from bookoo_lm_pi.web_server import PortalCallbacks, WebPortalServer
+    from brewbyproxy.web_server import PortalCallbacks, WebPortalServer
 
     state = {
         "bound_mac": None,
@@ -229,7 +229,7 @@ async def test_web_portal_sse_events_stream() -> None:
     import json
     import socket
 
-    from bookoo_lm_pi.web_server import PortalCallbacks, WebPortalServer
+    from brewbyproxy.web_server import PortalCallbacks, WebPortalServer
 
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
         probe.bind(("127.0.0.1", 0))
@@ -349,7 +349,7 @@ async def test_web_portal_sse_events_stream() -> None:
 
 
 def test_portal_html_offloads_dhms_uptime_and_tracks_client_subscribed() -> None:
-    from bookoo_lm_pi.web_server import PORTAL_HTML, WebPortalServer
+    from brewbyproxy.web_server import PORTAL_HTML, WebPortalServer
 
     assert "function fmtUptime(totalSec)" in PORTAL_HTML
     assert "syncUptime(d.version, d.uptime_s);" in PORTAL_HTML
@@ -365,7 +365,7 @@ def test_portal_html_offloads_dhms_uptime_and_tracks_client_subscribed() -> None
 async def test_web_portal_bookoo_controls_endpoints_and_ui() -> None:
     import json
     import socket
-    from bookoo_lm_pi.web_server import PORTAL_HTML, PortalCallbacks, WebPortalServer
+    from brewbyproxy.web_server import PORTAL_HTML, PortalCallbacks, WebPortalServer
 
     assert "BOOKOO Scale Controls" in PORTAL_HTML
     assert "Release BOOKOO (5 min)" in PORTAL_HTML
@@ -515,7 +515,7 @@ async def test_web_portal_bookoo_controls_endpoints_and_ui() -> None:
 
 @pytest.mark.asyncio
 async def test_web_portal_shots_endpoints_and_sse_change_key() -> None:
-    from bookoo_lm_pi.web_server import PORTAL_HTML, PortalCallbacks, WebPortalServer
+    from brewbyproxy.web_server import PORTAL_HTML, PortalCallbacks, WebPortalServer
 
     shots_store = [
         {
@@ -596,7 +596,7 @@ def test_portal_html_inline_javascript_has_valid_syntax() -> None:
     import re
     import shutil
     import subprocess
-    from bookoo_lm_pi.web_server import PORTAL_HTML
+    from brewbyproxy.web_server import PORTAL_HTML
 
     match = re.search(r"<script>(.*?)</script>", PORTAL_HTML, re.S)
     assert match is not None
@@ -608,17 +608,17 @@ def test_portal_html_inline_javascript_has_valid_syntax() -> None:
 
     from pathlib import Path
 
-    card_js = Path(__file__).resolve().parent.parent / "custom_components" / "bookoo_lm_pi" / "www" / "bookoo-shot-card.js"
+    card_js = Path(__file__).resolve().parent.parent / "custom_components" / "brewbyproxy" / "www" / "brewbyproxy-shot-card.js"
     assert card_js.exists()
     proc_card = subprocess.run([node, "--check", str(card_js)], text=True, capture_output=True)
-    assert proc_card.returncode == 0, f"bookoo-shot-card.js syntax error:\n{proc_card.stderr}"
+    assert proc_card.returncode == 0, f"brewbyproxy-shot-card.js syntax error:\n{proc_card.stderr}"
 
 
 @pytest.mark.asyncio
 async def test_diagnostics_export_and_log_download_ui() -> None:
     import json
-    from bookoo_lm_pi.diagnostics import build_diagnostics_bundle
-    from bookoo_lm_pi.web_server import PORTAL_HTML, PortalCallbacks, WebPortalServer
+    from brewbyproxy.diagnostics import build_diagnostics_bundle
+    from brewbyproxy.web_server import PORTAL_HTML, PortalCallbacks, WebPortalServer
 
     bundle = build_diagnostics_bundle(
         status={
@@ -675,7 +675,7 @@ async def test_diagnostics_export_and_log_download_ui() -> None:
 
 @pytest.mark.asyncio
 async def test_shots_csv_export_endpoint_and_ui() -> None:
-    from bookoo_lm_pi.web_server import PORTAL_HTML, PortalCallbacks, WebPortalServer
+    from brewbyproxy.web_server import PORTAL_HTML, PortalCallbacks, WebPortalServer
 
     assert "downloadShotsCsv()" in PORTAL_HTML
     assert "Export CSV" in PORTAL_HTML
@@ -730,7 +730,7 @@ async def test_shots_csv_export_endpoint_and_ui() -> None:
 
 @pytest.mark.asyncio
 async def test_web_portal_csrf_protection_and_security_headers() -> None:
-    from bookoo_lm_pi.web_server import PortalCallbacks, WebPortalServer
+    from brewbyproxy.web_server import PortalCallbacks, WebPortalServer
 
     async def _noop(*_a, **_kw):
         return True
@@ -809,8 +809,8 @@ async def test_web_portal_csrf_protection_and_security_headers() -> None:
 async def test_live_10hz_cockpit_active_shot_snapshot_and_sse_isolation(tmp_path) -> None:
     import json
     import socket
-    from bookoo_lm_pi.shot_tracker import ShotTracker
-    from bookoo_lm_pi.web_server import PORTAL_HTML, PortalCallbacks, WebPortalServer
+    from brewbyproxy.shot_tracker import ShotTracker
+    from brewbyproxy.web_server import PORTAL_HTML, PortalCallbacks, WebPortalServer
 
     now = [100.0]
     tracker = ShotTracker(shots_file=tmp_path / "shots.json", clock=lambda: now[0])
@@ -907,7 +907,7 @@ def test_web_portal_static_assets_packaged_and_valid_js() -> None:
     import hashlib
     import shutil
     import subprocess
-    from bookoo_lm_pi import web_server as ws
+    from brewbyproxy import web_server as ws
 
     expected = {
         "portal.html",
@@ -944,7 +944,7 @@ async def test_live_sse_wakes_immediately_when_scale_connected() -> None:
     import json
     import socket
     import time
-    from bookoo_lm_pi.web_server import PortalCallbacks, WebPortalServer
+    from brewbyproxy.web_server import PortalCallbacks, WebPortalServer
 
     state = {"grams": 0.0}
 

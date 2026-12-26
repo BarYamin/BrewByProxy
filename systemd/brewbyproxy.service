@@ -1,0 +1,25 @@
+[Unit]
+Description=BrewByProxy — La Marzocco Linea Mini BLE Scale Proxy
+After=bluetooth.target network.target
+Requires=bluetooth.target
+# Never give up restarting: after a bluetoothd restart or scale-driver switch the proxy exits
+# on purpose (code 75) and systemd starts a fresh instance.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+EnvironmentFile=-/etc/default/brewbyproxy
+StateDirectory=brewbyproxy
+StateDirectoryMode=0700
+PrivateTmp=yes
+ProtectHome=yes
+LockPersonality=yes
+RestrictRealtime=yes
+ExecStartPre=-/sbin/iw dev wlan0 set power_save off
+ExecStart=/opt/brewbyproxy/.venv/bin/brewbyproxy
+Restart=always
+RestartSec=3
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

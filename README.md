@@ -1,6 +1,6 @@
-# BOOKOO ↔ Linea Mini Bridge for Raspberry Pi
+# BrewByProxy
 
-[![CI](https://github.com/BarYamin/bookoo-lm-pi/actions/workflows/ci.yml/badge.svg)](https://github.com/BarYamin/bookoo-lm-pi/actions/workflows/ci.yml)
+[![CI](https://github.com/BarYamin/BrewByProxy/actions/workflows/ci.yml/badge.svg)](https://github.com/BarYamin/BrewByProxy/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/)
 
@@ -9,13 +9,13 @@
 >
 > **Safety & Warranty:** Provided **"AS-IS"** under the MIT License without warranty of any kind. Never leave your espresso machine unattended while brewing — especially when using experimental features such as Brew-by-Time.
 
-An always-on, headless Raspberry Pi Bluetooth Low Energy (BLE) bridge that connects a **BOOKOO Mini** or **BOOKOO Ultra** espresso scale directly to a **La Marzocco Linea Mini** Brew-by-Weight (BBW) gateway — complete with a built-in Web Portal, shot telemetry & dial-in analysis, platter gestures, and a native HACS Home Assistant integration.
+**BrewByProxy** *(formerly `bookoo-lm-pi`)* is an always-on, headless Raspberry Pi / Linux Bluetooth Low Energy (BLE) scale proxy that connects third-party espresso scales (**BOOKOO Mini / Ultra**, with an extensible multi-scale driver architecture) directly to a **La Marzocco Linea Mini** Brew-by-Weight (BBW) gateway — complete with a built-in Web Portal, shot telemetry & dial-in analysis, platter gestures, and a native HACS Home Assistant integration.
 
 ```mermaid
 flowchart LR
-    BK["BOOKOO Mini / Ultra<br/>(BLE Scale, 10 Hz)"] <-->|"BLE Central<br/>Weight, Tare, Timer, 0xFF12"| PI["Raspberry Pi Zero 2 W<br/>bookoo-lm-pi (BlueZ)<br/>Static Public MAC"]
+    BK["BLE Espresso Scale<br/>(BOOKOO Mini / Ultra · 10 Hz)"] <-->|"BLE Central<br/>Weight, Tare, Timer, Controls"| PI["Raspberry Pi Zero 2 W<br/>BrewByProxy (BlueZ)<br/>Static Public MAC"]
     PI <-->|"BLE Peripheral (LMZ-BOOKOO)<br/>20 Hz Direct-FD · 0x26 BBW"| LM["La Marzocco Linea Mini<br/>Brew-by-Weight Gateway"]
-    PI <-->|"HTTP :80"| WEB["5-Tab Web Portal<br/>http://bookoo-bridge.local"]
+    PI <-->|"HTTP :80"| WEB["5-Tab Web Portal<br/>http://brewbyproxy.local"]
     PI -->|"Local-Push SSE<br/>/api/events"| HA["Home Assistant (HACS)<br/>Entities · Shot Card · Events"]
 ```
 
@@ -73,9 +73,9 @@ Zero external dependencies — served directly from the Pi in a mobile-friendly 
 - **Experimental Brew-by-Time (BBT):** After recording at least 3 real BBW shots, learns your machine's drip-tail and lead-time profile to stream a reference-shaped synthetic weight curve that closes the Linea Mini valve right at your target brew time (`5–60 s`, counted from valve open or 1st drop) while landing on your active Dose target.
 
 ### Native Home Assistant Integration (HACS)
-- Included directly in `custom_components/bookoo_lm_pi/` (HACS-compatible).
+- Included directly in `custom_components/brewbyproxy/` (HACS-compatible).
 - Real-time **local-push SSE** (`/api/events`) with automatic IPv4 mDNS fallback.
-- Exposes sensors, binary sensors, switches, select, numbers, buttons, an `event` entity (`Scale tap` → `triple_tap`), an SVG `image` entity (`Last shot curve`), a read-only `update` entity (`Scale firmware`), and a built-in interactive Lovelace `bookoo-shot-card`.
+- Exposes sensors, binary sensors, switches, select, numbers, buttons, an `event` entity (`Scale tap` → `triple_tap`), an SVG `image` entity (`Last shot curve`), a read-only `update` entity (`Scale firmware`), and a built-in interactive Lovelace `brewbyproxy-shot-card`.
 
 ---
 
@@ -129,29 +129,29 @@ Zero external dependencies — served directly from the Pi in a mobile-friendly 
 Downloads, SHA-256 verifies, and installs the latest pre-built `.deb` package (works on both `arm64` and `armhf`, no GitHub account required):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/BarYamin/bookoo-lm-pi/main/install-deb.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/BarYamin/BrewByProxy/main/install-deb.sh | sudo bash
 ```
 
-*(Prefer to inspect the script first? Review [`install-deb.sh`](install-deb.sh) before running. To install the latest **Beta (Experimental)** prerelease instead of Stable, run `CHANNEL=beta curl -fsSL https://raw.githubusercontent.com/BarYamin/bookoo-lm-pi/main/install-deb.sh | sudo -E bash`, or pin a specific release with `VERSION=v1.5.27`.)*
+*(Prefer to inspect the script first? Review [`install-deb.sh`](install-deb.sh) before running. To install the latest **Beta (Experimental)** prerelease instead of Stable, run `CHANNEL=beta curl -fsSL https://raw.githubusercontent.com/BarYamin/BrewByProxy/main/install-deb.sh | sudo -E bash`, or pin a specific release with `VERSION=v2.0.0`. Upgrading from legacy `bookoo-lm-pi` automatically migrates your pairing, password, shot history, and config into `/var/lib/brewbyproxy` and `/etc/default/brewbyproxy`, and cleans up legacy files.)*
 
 ### Option B: Install From Source
 
 ```bash
 sudo apt-get update && sudo apt-get install -y git
-git clone https://github.com/BarYamin/bookoo-lm-pi.git
-cd bookoo-lm-pi
+git clone https://github.com/BarYamin/BrewByProxy.git
+cd BrewByProxy
 sudo ./install.sh
 ```
 
 **What installation configures automatically:**
 - Installs `bluez`, `python3`, `python3-venv`, and `python3-pip`
 - Configures `/etc/bluetooth/main.conf` (`Privacy = off`, `FastConnectable = true`, `ControllerMode = le`) and disables conflicting BlueZ audio/media plugins so the Pi advertises a clean permanent static public BLE MAC
-- Creates an isolated virtualenv at `/opt/bookoo-lm-pi/.venv` with `bleak` and `dbus-fast`
-- Enables and starts `bookoo-lm-bridge.service`
+- Creates an isolated virtualenv at `/opt/brewbyproxy/.venv` with `bleak` and `dbus-fast`
+- Enables and starts `brewbyproxy.service`
 
 Verify the service is running:
 ```bash
-sudo journalctl -u bookoo-lm-bridge -f
+sudo journalctl -u brewbyproxy -f
 ```
 You should see:
 ```text
@@ -179,7 +179,7 @@ Press `Ctrl+C` to exit logs.
 1. Turn your **BOOKOO Mini / Ultra** ON near the Pi.
 2. Open **`http://bookoo-bridge.local`** → **Scale** tab → click **Scan BOOKOO**.
 3. Pick your BOOKOO scale from the dropdown and click **Pair Scale**.
-   - Its MAC address is saved to `/var/lib/bookoo-lm-pi/state.json` and the Pi will reconnect automatically whenever you turn the scale on.
+   - Its MAC address is saved to `/var/lib/brewbyproxy/state.json` and the Pi will reconnect automatically whenever you turn the scale on.
    - With **BBW Auto-Guard** enabled (default), the bridge automatically ensures the scale is in BBW-compatible **Timing** mode whenever it connects.
    - For lowest BBW lag, turn **Flow rate smoothing OFF** in the **Scale** tab.
 
@@ -197,16 +197,16 @@ Press `Ctrl+C` to exit logs.
 
 ## Home Assistant Integration (HACS)
 
-This repository includes a native local-push Home Assistant integration (`custom_components/bookoo_lm_pi`) with an interactive Lovelace shot card.
+This repository includes a native local-push Home Assistant integration (`custom_components/brewbyproxy`) with an interactive Lovelace shot card.
 
 ### Install via HACS
 1. In Home Assistant, open **HACS → ⋮ (top-right) → Custom repositories**.
-2. Add `https://github.com/BarYamin/bookoo-lm-pi` with category **Integration**.
-3. Install **BOOKOO LM Bridge** and **restart Home Assistant**.
-4. Go to **Settings → Devices & Services → Add Integration** → search **BOOKOO LM Bridge**.
-5. Enter your bridge URL (e.g. `http://bookoo-bridge.local` or `http://<PI_IP_ADDRESS>`).
+2. Add `https://github.com/BarYamin/BrewByProxy` with category **Integration**.
+3. Install **BrewByProxy** and **restart Home Assistant**.
+4. Go to **Settings → Devices & Services → Add Integration** → search **BrewByProxy**.
+5. Enter your bridge URL (e.g. `http://brewbyproxy.local` or `http://<PI_IP_ADDRESS>`).
    - **Portal Password (optional):** Leave blank unless you enabled **Portal Access Lock** on the Pi (in which case enter the same password — Home Assistant authenticates via zero-plaintext challenge-response & per-request `Bookoo-HMAC` signatures on REST & SSE calls, never sending the password over the network).
-   - *(If you enable or change the portal password after already setting up Home Assistant, HA automatically prompts you to re-authenticate — or click **⋮ → Reconfigure** on the **BOOKOO LM Bridge** integration to update the password in place without losing any entities, history, or dashboard cards.)*
+   - *(If you enable or change the portal password after already setting up Home Assistant, HA automatically prompts you to re-authenticate — or click **⋮ → Reconfigure** on the **BrewByProxy** integration to update the password in place without losing any entities, history, or dashboard cards.)*
 
 ### Exposed Entities
 - **Sensors:** `Weight`, `Flow rate`, `Shot timer`, `Scale battery`, `Scale mode`, `Scale firmware`, `Bridge version`, `Advertise name`, `Last shot yield`, `Last shot time`, `Last shot diagnosis`, `Brew-by-Time readiness (Experimental)`.
@@ -216,12 +216,12 @@ This repository includes a native local-push Home Assistant integration (`custom
 - **Event, Image & Update:** `Scale tap` (`event_type: triple_tap`), `Last shot curve` (SVG), and `Scale firmware` (read-only firmware update notifications + release notes).
 
 ### Interactive Shot Card (Lovelace)
-The integration automatically registers the `bookoo-shot-card` frontend module. Add a Manual card to any dashboard:
+The integration automatically registers the `brewbyproxy-shot-card` frontend module. Add a Manual card to any dashboard:
 
 ```yaml
-type: custom:bookoo-shot-card
-yield_entity: sensor.bookoo_lm_bridge_lmz_bookoo_last_shot_yield
-diagnosis_entity: sensor.bookoo_lm_bridge_lmz_bookoo_last_shot_diagnosis
+type: custom:brewbyproxy-shot-card
+yield_entity: sensor.brewbyproxy_lmz_bookoo_last_shot_yield
+diagnosis_entity: sensor.brewbyproxy_lmz_bookoo_last_shot_diagnosis
 ```
 *(Replace entity IDs with your device's exact entity IDs.)*
 
@@ -263,70 +263,70 @@ actions:
 
 ## Configuration, OTA Updates & Maintenance
 
-### Environment Config (`/etc/default/bookoo-lm-pi`)
-Edit and restart with `sudo systemctl restart bookoo-lm-bridge`:
+### Environment Config (`/etc/default/brewbyproxy`)
+Edit and restart with `sudo systemctl restart brewbyproxy`:
 
 | Variable | Default | Description |
 |---|---|---|
 | `ADVERTISE_NAME` | `LMZ-BOOKOO` | Advertised BLE name (max 20 chars; can also be changed in the portal) |
 | `ADAPTER` | `hci0` | BlueZ HCI adapter |
 | `SCALE_TYPE` | `auto` | Scale driver backend (`auto` uses the paired scale's driver, defaulting to `bookoo`) |
-| `BOOKOO_MAC` | *(empty)* | Optional pinned scale MAC (leave empty to pair via Web Portal) |
+| `SCALE_MAC` | *(empty)* | Optional pinned scale MAC (`BOOKOO_MAC` also supported; leave empty to pair via Web Portal) |
 | `WEB_PORT` | `80` | Web Portal HTTP port (`0` to disable; auto-falls back to `8080` if busy) |
 | `KEEPALIVE_WHEN_OFF` | `true` | `true` = 0.00 g keepalive; `false` = Smart Standby |
-| `GITHUB_REPO` | `BarYamin/bookoo-lm-pi` | GitHub repo checked for 1-click Releases OTA updates |
+| `GITHUB_REPO` | `BarYamin/BrewByProxy` | GitHub repo checked for 1-click Releases OTA updates |
 | `UPDATE_CHANNEL` | `stable` | OTA release channel: `stable` (recommended) or `beta` (includes experimental prereleases) |
 | `BLE_DEBUG` | `false` | Log raw BLE RX/TX & `0x26` hex frames |
 | `LOG_LEVEL` | `INFO` | Set `DEBUG` for detailed diagnostics |
 
 ### 1-Click OTA Updates & Release Channels (Web Portal → `System` Tab)
-- **Stable Channel (default):** Automatically checks public GitHub Releases every 15 minutes (or click **Check Latest**). When a newer stable `.deb` release is available, click **Pull & Install** — the bridge verifies the release's `SHA256SUMS.txt` checksum (fail-closed), stages the `.deb` inside root-only `0700` `/var/lib/bookoo-lm-pi/ota/`, validates it via `dpkg-deb`, and upgrades safely in a detached `systemd-run` unit.
+- **Stable Channel (default):** Automatically checks public GitHub Releases every 15 minutes (or click **Check Latest**). When a newer stable `.deb` release is available, click **Pull & Install** — the bridge verifies the release's `SHA256SUMS.txt` checksum (fail-closed), stages the `.deb` inside root-only `0700` `/var/lib/brewbyproxy/ota/`, validates it via `dpkg-deb`, and upgrades safely in a detached `systemd-run` unit.
 - **Beta (Experimental) Channel:** Switch **Release channel** to **Beta** in the **System** tab to opt into `-beta.N` prereleases without affecting stable users. Switching back to **Stable** lets you return to the latest stable release in one click.
 
 ### Useful Commands
 ```bash
 # Service status & live logs
-sudo systemctl status bookoo-lm-bridge
-sudo journalctl -u bookoo-lm-bridge -f
+sudo systemctl status brewbyproxy
+sudo journalctl -u brewbyproxy -f
 
-# Upgrade manually with a .deb (preserves /etc/default/bookoo-lm-pi & saved state)
-sudo apt-get install -y /tmp/bookoo-lm-pi.deb
+# Upgrade manually with a .deb (preserves /etc/default/brewbyproxy & saved state)
+sudo apt-get install -y /tmp/brewbyproxy.deb
 
-# Uninstall (use `purge` to also delete saved BOOKOO pairing & config)
-sudo apt-get remove -y bookoo-lm-pi
-# sudo apt-get purge -y bookoo-lm-pi
+# Uninstall (use `purge` to also delete saved scale pairing & config)
+sudo apt-get remove -y brewbyproxy
+# sudo apt-get purge -y brewbyproxy
 ```
 
 ---
 
 ## Security & Optional Password Protection
 
-`bookoo-lm-pi` is built for trusted private home LANs — **never port-forward or expose port `80` directly to the public internet** (see [SECURITY.md](SECURITY.md)).
+`BrewByProxy` is built for trusted private home LANs — **never port-forward or expose port `80` directly to the public internet** (see [SECURITY.md](SECURITY.md)).
 
 ### Portal Access Lock (Optional — For Shared / Office Wi-Fi)
 By default, the Web Portal requires no login for zero-friction home use. If other people share your Wi-Fi network, you can lock it directly from the browser:
 
-1. Open **`http://bookoo-bridge.local`** → **System** tab → **Portal Access Lock**.
+1. Open **`http://brewbyproxy.local`** → **System** tab → **Portal Access Lock**.
 2. **Enable Lock:** Enter a new password (min 4 characters) and confirm — your current browser stays signed in automatically while other devices see a dark-mode **Unlock Portal** screen and `/api/*` + `/api/events` SSE return `401 Unauthorized`.
 3. **Update or Remove Lock:** Enter your **Current password** to change the password (revokes all other sessions) or remove the lock completely.
 4. **Home Assistant & API clients:** Enter the same password in the optional **Portal Password** field when adding the HACS integration — Home Assistant derives the `PBKDF2-HMAC-SHA256` key locally from `GET /api/auth/challenge` and signs every request with `Authorization: Bookoo-HMAC` (timestamp + single-use nonce + body hash; plaintext `Bearer` is rejected).
 5. **Forgot your password?** Reset it cleanly over SSH:
    ```bash
-   sudo rm -f /var/lib/bookoo-lm-pi/auth.json && sudo systemctl restart bookoo-lm-bridge
+   sudo rm -f /var/lib/brewbyproxy/auth.json && sudo systemctl restart brewbyproxy
    ```
 
 ### Built-In Hardening
-- **Zero plaintext passwords at rest or on the wire:** Only a random 16-byte salt + `PBKDF2-HMAC-SHA256` (`100,000` iterations) digest is written to root-only `0600` `/var/lib/bookoo-lm-pi/auth.json`. Both the Web Portal (using native `window.crypto.subtle` on HTTPS/`localhost` with an audited, SHA-256-pinned `fast-sha256` fallback on plain LAN HTTP) and Home Assistant never transmit the plaintext password — not even during login or password rotation.
+- **Zero plaintext passwords at rest or on the wire:** Only a random 16-byte salt + `PBKDF2-HMAC-SHA256` (`100,000` iterations) digest is written to root-only `0600` `/var/lib/brewbyproxy/auth.json`. Both the Web Portal (using native `window.crypto.subtle` on HTTPS/`localhost` with an audited, SHA-256-pinned `fast-sha256` fallback on plain LAN HTTP) and Home Assistant never transmit the plaintext password — not even during login or password rotation.
 - **Per-request `Bookoo-HMAC` & replay protection:** Every `/api/*` and `/api/events` request is signed with a `±60 s` timestamp, single-use random nonce (rejected on replay), and `SHA-256` body hash. Browser sessions derive a per-session signing key locally (never sent over HTTP) and restrict the `HttpOnly; SameSite=Strict` cookie to the static HTML shell so stealing the cookie alone cannot call `/api/*`. Per-IP brute-force backoff enforces a 60 s cooldown after 5 failed attempts.
 - **CSRF & browser headers:** All mutating `POST` requests enforce `Sec-Fetch-Site` / `Origin` validation (blocking malicious public websites from triggering bridge actions over LAN), with `CSP`, `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: no-referrer`.
-- **Fail-closed SHA-256 OTA & installer:** Both `install-deb.sh` and in-app OTA strictly verify `https://github.com/BarYamin/bookoo-lm-pi/releases/download/` URLs and `SHA256SUMS.txt` digests before installing.
+- **Fail-closed SHA-256 OTA & installer:** Both `install-deb.sh` and in-app OTA strictly verify `https://github.com/BarYamin/BrewByProxy/releases/download/` URLs and `SHA256SUMS.txt` digests before installing.
 
 ---
 
 ## Troubleshooting
 
 - **La Marzocco app does not see `LMZ-BOOKOO`:**
-  - Verify `sudo systemctl status bluetooth bookoo-lm-bridge` and `bluetoothctl show` (`Powered: yes`).
+  - Verify `sudo systemctl status bluetooth brewbyproxy` and `bluetoothctl show` (`Powered: yes`).
   - Advertising pauses while the Linea Mini is already connected — put the machine in standby or disconnect it to pair again.
   - If using Smart Standby, click **Pairing / Test Mode (3m)** in the **Brew & Bridge** tab.
 - **La Marzocco app says "Location update required" / "Command failed" right after pairing:**

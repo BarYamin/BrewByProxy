@@ -5,8 +5,8 @@ import asyncio
 import pytest
 from dbus_fast import Message, MessageType
 
-from bookoo_lm_pi import bluez_watchdog
-from bookoo_lm_pi.bluez_watchdog import BluezOwnerTracker, BluezRestartWatch
+from brewbyproxy import bluez_watchdog
+from brewbyproxy.bluez_watchdog import BluezOwnerTracker, BluezRestartWatch
 
 
 def test_same_owner_is_no_restart():
@@ -180,7 +180,7 @@ async def test_watch_baseline_from_owner_query_detects_later_restart(fake_bus):
 def test_run_daemon_exits_for_systemd_restart_after_bluetoothd_restart():
     import inspect
 
-    from bookoo_lm_pi import main
+    from brewbyproxy import main
 
     source = inspect.getsource(main.run_daemon)
     assert "BluezRestartWatch(on_restart=stop_event.set)" in source
@@ -191,7 +191,7 @@ def test_run_daemon_exits_for_systemd_restart_after_bluetoothd_restart():
 def test_systemd_unit_never_hits_the_start_limit():
     from pathlib import Path
 
-    unit = (Path(__file__).resolve().parents[1] / "systemd" / "bookoo-lm-bridge.service").read_text()
+    unit = (Path(__file__).resolve().parents[1] / "systemd" / "brewbyproxy.service").read_text()
     head, _, service = unit.partition("[Service]")
     assert "StartLimitIntervalSec=0" in head and "Restart=always" in service
 
@@ -204,4 +204,4 @@ def test_installers_restart_bluetoothd_only_with_the_bridge_stopped():
         text = script.read_text()
         restart_bt = text.index("systemctl restart bluetooth")
         assert text.count("systemctl restart bluetooth") == 1, script.name
-        assert text.rindex("systemctl stop bookoo-lm-bridge.service", 0, restart_bt) < restart_bt, script.name
+        assert text.rindex("systemctl stop brewbyproxy.service", 0, restart_bt) < restart_bt, script.name

@@ -1,8 +1,8 @@
-"""Shared test helpers for bookoo-lm-pi unit tests."""
+"""Shared test helpers for BrewByProxy unit tests."""
 
 from __future__ import annotations
 
-from bookoo_lm_pi import bookoo_protocol as bookoo
+from brewbyproxy import bookoo_protocol as bookoo
 
 
 def make_bookoo_frame(

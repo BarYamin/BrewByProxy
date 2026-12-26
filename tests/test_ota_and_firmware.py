@@ -7,9 +7,9 @@ import sys
 
 import pytest
 
-from bookoo_lm_pi import acaia_protocol as acaia
-from bookoo_lm_pi import bookoo_protocol as bookoo
-from bookoo_lm_pi.bluez_gatt import (
+from brewbyproxy import acaia_protocol as acaia
+from brewbyproxy import bookoo_protocol as bookoo
+from brewbyproxy.bluez_gatt import (
     GATT_CHAR_IFACE,
     GATT_SERVICE_IFACE,
     FastLmzAdvertisement,
@@ -17,11 +17,11 @@ from bookoo_lm_pi.bluez_gatt import (
     build_lmz_adv_payloads,
     build_lunar_gatt_app,
 )
-from bookoo_lm_pi.state_machine import BridgeSession
+from brewbyproxy.state_machine import BridgeSession
 
 
 def test_ota_validation_and_channel_normalization(tmp_path) -> None:
-    from bookoo_lm_pi.ota_updater import (
+    from brewbyproxy.ota_updater import (
         OtaError,
         OtaUpdater,
         normalize_channel,
@@ -51,13 +51,13 @@ def test_ha_custom_component_manifest_and_sse_parser() -> None:
     import json
     from pathlib import Path
 
-    from bookoo_lm_pi import __version__
+    from brewbyproxy import __version__
 
     repo_root = Path(__file__).resolve().parent.parent
-    comp_dir = repo_root / "custom_components" / "bookoo_lm_pi"
+    comp_dir = repo_root / "custom_components" / "brewbyproxy"
 
     manifest = json.loads((comp_dir / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["domain"] == "bookoo_lm_pi"
+    assert manifest["domain"] == "brewbyproxy"
     assert manifest["iot_class"] == "local_push"
     assert manifest["config_flow"] is True
     assert manifest["requirements"] == []
@@ -68,7 +68,7 @@ def test_ha_custom_component_manifest_and_sse_parser() -> None:
     en = json.loads((comp_dir / "translations" / "en.json").read_text(encoding="utf-8"))
     assert strings == en
     hacs = json.loads((repo_root / "hacs.json").read_text(encoding="utf-8"))
-    assert hacs["name"] == "BOOKOO LM Bridge"
+    assert hacs["name"] == "BrewByProxy"
 
     # Import pure-Python sse_parser without requiring homeassistant package
     spec = importlib.util.spec_from_file_location("sse_parser", comp_dir / "sse_parser.py")
@@ -91,7 +91,7 @@ def test_ha_custom_component_manifest_and_sse_parser() -> None:
 
 
 def test_ota_updater_beta_channel_picks_highest_semver_and_skips_drafts() -> None:
-    from bookoo_lm_pi.ota_updater import OtaUpdater
+    from brewbyproxy.ota_updater import OtaUpdater
 
     releases = [
         {
@@ -163,7 +163,7 @@ def test_ota_updater_beta_channel_picks_highest_semver_and_skips_drafts() -> Non
 
 
 def test_ota_version_comparison_and_prerelease_ordering() -> None:
-    from bookoo_lm_pi.ota_updater import (
+    from brewbyproxy.ota_updater import (
         is_newer_version,
         is_prerelease_version,
         parse_version_tuple,
@@ -186,13 +186,13 @@ def test_ota_version_comparison_and_prerelease_ordering() -> None:
 
 @pytest.mark.asyncio
 async def test_ota_polling_manual_bypass_and_pull_gating(tmp_path) -> None:
-    from bookoo_lm_pi.ota_updater import (
+    from brewbyproxy.ota_updater import (
         DEFAULT_POLL_INTERVAL_SEC,
         GithubReleaseInfo,
         OtaError,
         OtaUpdater,
     )
-    from bookoo_lm_pi.web_server import PORTAL_HTML, WebPortalServer
+    from brewbyproxy.web_server import PORTAL_HTML, WebPortalServer
 
     # Portal HTML omits manual upload & PAT input, exposes Release channel selector, and gates Pull & Install
     assert 'id="otaFile"' not in PORTAL_HTML
@@ -272,7 +272,7 @@ async def test_ota_polling_manual_bypass_and_pull_gating(tmp_path) -> None:
 
 @pytest.mark.asyncio
 async def test_ota_stable_and_beta_channel_install_and_rollback(tmp_path) -> None:
-    from bookoo_lm_pi.ota_updater import (
+    from brewbyproxy.ota_updater import (
         DEFAULT_POLL_INTERVAL_SEC,
         GithubReleaseInfo,
         OtaUpdater,
@@ -421,7 +421,7 @@ def test_extract_changelog_script_formats_stable_and_beta_notes(tmp_path) -> Non
 @pytest.mark.asyncio
 async def test_ota_hardening_url_checksum_and_private_staging(tmp_path) -> None:
     import hashlib
-    from bookoo_lm_pi.ota_updater import (
+    from brewbyproxy.ota_updater import (
         GithubReleaseInfo,
         OtaError,
         OtaUpdater,
@@ -471,7 +471,7 @@ async def test_ota_hardening_url_checksum_and_private_staging(tmp_path) -> None:
 
 
 async def test_ota_dual_repo_and_brewbyproxy_package_migration_prep(tmp_path, monkeypatch) -> None:
-    from bookoo_lm_pi.ota_updater import (
+    from brewbyproxy.ota_updater import (
         OtaError,
         OtaUpdater,
         inspect_deb_package,
@@ -555,6 +555,103 @@ async def test_ota_dual_repo_and_brewbyproxy_package_migration_prep(tmp_path, mo
         await inspect_deb_package(tmp_path / "c.deb")
 
 
+def test_deb_packaging_replaces_bookoo_lm_pi_and_migrates_legacy_artifacts(tmp_path) -> None:
+    import stat
+    import subprocess
+    from pathlib import Path
+
+    repo_root = Path(__file__).resolve().parents[1]
+    build_deb = (repo_root / "packaging" / "build-deb.sh").read_text(encoding="utf-8")
+    assert 'PKG_NAME="brewbyproxy"' in build_deb
+    assert "Replaces: bookoo-lm-pi (<< 2.0.0)" in build_deb
+    assert "Conflicts: bookoo-lm-pi (<< 2.0.0)" in build_deb
+    assert "Provides: bookoo-lm-pi" in build_deb
+    assert "/etc/default/brewbyproxy" in build_deb
+
+    # Exercise the exact postinst legacy migration & cleanup logic in an isolated tmp_path
+    legacy_state = tmp_path / "var_lib_old"
+    legacy_ota = legacy_state / "ota"
+    legacy_ota.mkdir(parents=True)
+    (legacy_state / "state.json").write_text('{"bookoo_mac":"AA:BB:CC:DD:EE:FF"}', encoding="utf-8")
+    auth_file = legacy_state / "auth.json"
+    auth_file.write_text('{"salt":"00","digest":"11"}', encoding="utf-8")
+    auth_file.chmod(0o600)
+    (legacy_ota / "brewbyproxy_2.0.0-beta.1_all.deb").write_bytes(b"deb")
+
+    legacy_install = tmp_path / "opt_old"
+    legacy_install.mkdir()
+    (legacy_install / "old.txt").write_text("legacy", encoding="utf-8")
+
+    legacy_env = tmp_path / "etc_default_old"
+    legacy_env.write_text(
+        "# Configuration for bookoo-lm-bridge.service\n"
+        "ADVERTISE_NAME=LMZ-CUSTOM\n"
+        "GITHUB_REPO=BarYamin/bookoo-lm-pi\n"
+        "UPDATE_CHANNEL=beta\n",
+        encoding="utf-8",
+    )
+
+    new_state = tmp_path / "var_lib_new"
+    new_env = tmp_path / "etc_default_new"
+    new_env.write_text("DEFAULT_PLACEHOLDER=1\n", encoding="utf-8")
+
+    script = f"""
+set -euo pipefail
+STATE_DIR="{new_state}"
+ENV_FILE="{new_env}"
+LEGACY_INSTALL_DIR="{legacy_install}"
+LEGACY_STATE_DIR="{legacy_state}"
+LEGACY_ENV_FILE="{legacy_env}"
+MIGRATION_MARKER="${{STATE_DIR}}/.migrated_from_bookoo_lm_pi"
+
+mkdir -p "${{STATE_DIR}}"
+chmod 0700 "${{STATE_DIR}}"
+if [[ -d "${{LEGACY_STATE_DIR}}" && ! -f "${{MIGRATION_MARKER}}" ]]; then
+  for item in "${{LEGACY_STATE_DIR}}"/*; do
+    [[ -e "${{item}}" ]] || continue
+    base="$(basename "${{item}}")"
+    [[ "${{base}}" == "ota" ]] && continue
+    if [[ ! -e "${{STATE_DIR}}/${{base}}" ]]; then
+      cp -a "${{item}}" "${{STATE_DIR}}/${{base}}"
+    fi
+  done
+  if [[ -f "${{STATE_DIR}}/auth.json" ]]; then
+    chmod 0600 "${{STATE_DIR}}/auth.json"
+  fi
+  date -u +"%Y-%m-%dT%H:%M:%SZ" > "${{MIGRATION_MARKER}}"
+  chmod 0600 "${{MIGRATION_MARKER}}"
+fi
+if [[ -f "${{LEGACY_ENV_FILE}}" ]]; then
+  sed -E \\
+    -e 's|^([[:space:]]*GITHUB_REPO[[:space:]]*=[[:space:]]*)BarYamin/bookoo-lm-pi([[:space:]]*)$|\\1BarYamin/BrewByProxy\\2|I' \\
+    -e 's|bookoo-lm-bridge|brewbyproxy|g' \\
+    "${{LEGACY_ENV_FILE}}" > "${{ENV_FILE}}"
+  chmod 0644 "${{ENV_FILE}}"
+  rm -f "${{LEGACY_ENV_FILE}}"
+fi
+rm -rf "${{LEGACY_STATE_DIR}}" "${{LEGACY_INSTALL_DIR}}"
+"""
+    subprocess.run(["bash", "-c", script], check=True)
+
+    # State & config migrated cleanly with permissions preserved, ota/ skipped, legacy artifacts deleted
+    assert (new_state / "state.json").read_text(encoding="utf-8") == '{"bookoo_mac":"AA:BB:CC:DD:EE:FF"}'
+    assert (new_state / "auth.json").exists()
+    assert stat.S_IMODE((new_state / "auth.json").stat().st_mode) == 0o600
+    assert stat.S_IMODE(new_state.stat().st_mode) == 0o700
+    assert (new_state / ".migrated_from_bookoo_lm_pi").exists()
+    assert not (new_state / "ota").exists()
+
+    env_out = new_env.read_text(encoding="utf-8")
+    assert "ADVERTISE_NAME=LMZ-CUSTOM" in env_out
+    assert "GITHUB_REPO=BarYamin/BrewByProxy" in env_out
+    assert "UPDATE_CHANNEL=beta" in env_out
+    assert "brewbyproxy.service" in env_out
+
+    assert not legacy_state.exists()
+    assert not legacy_install.exists()
+    assert not legacy_env.exists()
+
+
 def _build_synthetic_dfu_zip(fw_version: int) -> bytes:
     import io
     import zipfile
@@ -591,14 +688,14 @@ def _build_synthetic_dfu_zip(fw_version: int) -> bytes:
 
 async def test_scale_firmware_checker_mini_ultra_etag_and_portal_endpoint() -> None:
     import json
-    from bookoo_lm_pi.scale_fw_checker import (
+    from brewbyproxy.scale_fw_checker import (
         MINI_VERSION_API_URL,
         ScaleFirmwareChecker,
         ULTRA_DFU_ZIP_URL,
         _https_get_ipv4,
         parse_dfu_fw_version,
     )
-    from bookoo_lm_pi.web_server import PortalCallbacks, WebPortalServer
+    from brewbyproxy.web_server import PortalCallbacks, WebPortalServer
 
     # 1. Host allow-list rejects untrusted URLs
     with pytest.raises(ValueError, match="Disallowed"):
