@@ -126,6 +126,7 @@ class HciDisconnectMonitor:
         self._adapter = adapter
         self._adapter_index = parse_adapter_index(adapter)
         self._bookoo_mac_getter = bookoo_mac_getter
+        self.scale_label = "BOOKOO"  # set to the active driver's display name by main
         self._clock = clock
         self._sock: Optional[socket.socket] = None
         self._loop: Optional[asyncio.AbstractEventLoop] = None
@@ -141,7 +142,7 @@ class HciDisconnectMonitor:
         if mac and self._bookoo_mac_getter is not None:
             bound = (self._bookoo_mac_getter() or "").strip().upper()
             if bound and mac.upper() == bound:
-                return "BOOKOO"
+                return self.scale_label
         if role == "peripheral":
             return "Linea Mini / BLE Central"
         if role == "central":

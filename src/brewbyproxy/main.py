@@ -193,6 +193,7 @@ async def run_daemon(
         scan_types=scale_registry.resolve_scan_types(scale_type_setting, scale_type),
     )
     hci_monitor._bookoo_mac_getter = lambda: bookoo_client.bound_mac
+    hci_monitor.scale_label = scale_driver.display_name
 
     async def _relay_tare() -> None:
         await bookoo_client.send_tare()
