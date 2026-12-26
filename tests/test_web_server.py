@@ -1146,6 +1146,7 @@ def test_header_connection_strip_markup_and_debug_rows() -> None:
                  "mini": {"connected": True, "timer_running": True}},
         "unpaired": {"bookoo": {"bound_mac": None}, "mini": {}},
         "released": {"bookoo": {**status["bookoo"], "released_remaining_s": 120}, "mini": {}},
+        "stale": {"bookoo": {**status["bookoo"], "connected": True, "fresh": False}, "mini": {}},
     }
     script = f"let _scaleBrand='Felicita';{fn}\nconst c={json.dumps(cases)};" \
         "console.log(JSON.stringify(Object.fromEntries(Object.entries(c).map(([k,v])=>[k,connStripState(v)]))));"
@@ -1160,3 +1161,12 @@ def test_header_connection_strip_markup_and_debug_rows() -> None:
     assert st["crit"]["bkTip"] == "Charge the Felicita now – 7%"
     assert (st["unpaired"]["bk"], st["unpaired"]["lm"], st["unpaired"]["bkTip"]) == ("alert", "off", "No scale paired")
     assert (st["released"]["bk"], st["released"]["bkTip"]) == ("alert", "Felicita released for the phone app")
+    assert st["asleep"]["bkTip"] == "Felicita asleep or out of range"
+    assert (st["stale"]["bk"], st["stale"]["bkTip"]) == ("wait", "Felicita connected, waiting for weight")
+
+    # Bug reports: the copied text starts with the version/uptime line.
+    copy_fn = core[core.index("async function copyConnDebug() {"):core.index("restoreConnDetails();")]
+    assert "Version: ${ver}" in copy_fn
+    # The phone h1 size must come after the base h1 rule (same specificity: the later rule wins).
+    css = (ws._STATIC_DIR / "portal.css").read_text(encoding="utf-8")
+    assert css.index("h1 { font-size: 1.25rem") < css.index("h1 { font-size: 1.05rem")

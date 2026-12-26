@@ -53,9 +53,6 @@
     .conn-dev[data-state=wait] { opacity: 0.45; }
     .conn-dev[data-brewing] .conn-drip { animation: none; opacity: 1; }
   }
-  @media (max-width: 480px) {
-    h1 { font-size: 1.05rem; }
-  }
   .conn-card { padding: 8px 16px 10px; }
   .conn-debug {
     display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; margin: 8px 0 0; padding-top: 8px;
@@ -65,6 +62,9 @@
   .conn-debug dd { margin: 0; overflow-wrap: anywhere; }
   .conn-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
   h1 { font-size: 1.25rem; margin: 0; }
+  @media (max-width: 480px) {
+    h1 { font-size: 1.05rem; }  /* after the base h1 rule, so it wins on phones */
+  }
   .ver { font-size: 0.78rem; color: var(--muted); font-family: ui-monospace, SFMono-Regular, monospace; }
   .card {
     background: var(--card); border: 1px solid var(--border);

@@ -254,7 +254,7 @@ function connStripState(d) {
     ok: batt === 'crit' ? `Charge the ${_scaleBrand} now – ${level}%`
       : (batt === 'low' ? `Charge the ${_scaleBrand} soon – ${level}%`
         : `${_scaleBrand} connected${level === null ? '' : ` – battery ${level}%`}`),
-    wait: `${_scaleBrand} asleep or out of range`,
+    wait: bk.connected ? `${_scaleBrand} connected, waiting for weight` : `${_scaleBrand} asleep or out of range`,
     alert: released ? `${_scaleBrand} released for the phone app` : 'No scale paired',
   }[bkState];
   const lmTip = { ok: brewing ? 'Linea Mini brewing' : 'Linea Mini connected', wait: 'Linea Mini on standby', off: 'Linea Mini not connected' }[lmState];
@@ -315,7 +315,8 @@ async function copyText(txt) {
 }
 
 async function copyConnDebug() {
-  toast(await copyText(_connDebugText) ? 'Copied connection details' : 'Copy failed');
+  const ver = document.getElementById('ver').textContent;  // e.g. "v2.0.0 · up 3h 12m"
+  toast(await copyText(`Version: ${ver}\n${_connDebugText}`) ? 'Copied connection details' : 'Copy failed');
 }
 
 restoreConnDetails();
