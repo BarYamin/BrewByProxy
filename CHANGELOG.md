@@ -13,6 +13,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Added automatic in-place migration from legacy `bookoo-lm-pi` installs (`Replaces`/`Conflicts`/`Provides: bookoo-lm-pi` + `postinst` migration of `state.json`, `auth.json`, `shots.json`, and `/etc/default/bookoo-lm-pi` with `GITHUB_REPO` updated to `BarYamin/BrewByProxy`), automatically cleaning up legacy `/opt/bookoo-lm-pi`, `/var/lib/bookoo-lm-pi`, `/etc/default/bookoo-lm-pi`, and `bookoo-lm-bridge.service` artifacts.
   - Preserved existing saved `ADVERTISE_NAME`, `SCALE_MAC`/`BOOKOO_MAC` env support, and `state.json` schema so migrated Linea Mini & scale pairings continue working seamlessly.
 
+### Fixed
+- **Unattended OTA `dpkg` conffile stall (`build-deb.sh`, `ota_updater.py`, `install-deb.sh`):** Shipped `brewbyproxy.env.example` under `/opt/brewbyproxy/` (installing `/etc/default/brewbyproxy` in `postinst` only if missing, instead of as a `DEBIAN/conffiles` entry) and passed `--force-confdef --force-confold` to `apt-get install`, preventing non-interactive `dpkg` conffile prompts from silently aborting OTA upgrades when the env template changes.
+
 ## [1.5.35] - 2026-12-26
 
 ### Added

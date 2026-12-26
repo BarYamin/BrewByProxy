@@ -208,7 +208,8 @@ async def trigger_detached_install(deb_path: Path) -> None:
     """Schedules apt-get install inside an independent systemd transient unit."""
     unit_name = f"brewbyproxy-ota-{int(time.time())}"
     install_script = (
-        'sleep 1 && DEBIAN_FRONTEND=noninteractive apt-get install -y --allow-downgrades "$1" '
+        'sleep 1 && DEBIAN_FRONTEND=noninteractive apt-get install -y --allow-downgrades '
+        '-o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" "$1" '
         '&& rm -f "$1"'
     )
     try:

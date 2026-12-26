@@ -117,4 +117,7 @@ printf '%s\n' "${EXPECTED_LINE}" | (cd "${TMP_DIR}" && sha256sum -c -)
 
 echo "==> Installing ${DEB_NAME}..."
 apt-get update -qq
-apt-get install -y --allow-downgrades "${TMP_DIR}/${DEB_NAME}"
+DEBIAN_FRONTEND=noninteractive apt-get install -y --allow-downgrades \
+  -o Dpkg::Options::="--force-confdef" \
+  -o Dpkg::Options::="--force-confold" \
+  "${TMP_DIR}/${DEB_NAME}"

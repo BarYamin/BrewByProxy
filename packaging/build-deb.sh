@@ -12,7 +12,6 @@ mkdir -p \
   "${DIST_DIR}" \
   "${STAGE_DIR}/DEBIAN" \
   "${STAGE_DIR}/opt/brewbyproxy" \
-  "${STAGE_DIR}/etc/default" \
   "${STAGE_DIR}/lib/systemd/system"
 
 # Copy application source (excluding caches)
@@ -20,9 +19,10 @@ cp -r "${REPO_DIR}/src" "${STAGE_DIR}/opt/brewbyproxy/"
 find "${STAGE_DIR}/opt/brewbyproxy" -type d -name "__pycache__" -exec rm -rf {} +
 cp "${REPO_DIR}/pyproject.toml" "${REPO_DIR}/README.md" "${STAGE_DIR}/opt/brewbyproxy/"
 
-# Copy default config (marked as conffile so upgrades preserve user edits) and systemd unit
-cp "${REPO_DIR}/systemd/brewbyproxy.env.example" "${STAGE_DIR}/etc/default/brewbyproxy"
-chmod 0644 "${STAGE_DIR}/etc/default/brewbyproxy"
+# Ship env template under /opt/brewbyproxy and install /etc/default/brewbyproxy in postinst
+# only if missing (avoids non-interactive dpkg conffile prompts during unattended OTA upgrades)
+cp "${REPO_DIR}/systemd/brewbyproxy.env.example" "${STAGE_DIR}/opt/brewbyproxy/brewbyproxy.env.example"
+chmod 0644 "${STAGE_DIR}/opt/brewbyproxy/brewbyproxy.env.example"
 cp "${REPO_DIR}/systemd/brewbyproxy.service" "${STAGE_DIR}/lib/systemd/system/brewbyproxy.service"
 chmod 0644 "${STAGE_DIR}/lib/systemd/system/brewbyproxy.service"
 
@@ -41,10 +41,6 @@ Description: BrewByProxy — Headless BLE scale proxy for La Marzocco Linea Mini
  Always-on Bluetooth Low Energy scale proxy with a permanent static public MAC
  on Raspberry Pi / Linux, relaying live weight (up to 20 Hz), auto-tare, timer
  commands, shot telemetry, and Home Assistant integration for Brew-by-Weight.
-EOF
-
-cat > "${STAGE_DIR}/DEBIAN/conffiles" <<'EOF'
-/etc/default/brewbyproxy
 EOF
 
 cat > "${STAGE_DIR}/DEBIAN/postinst" <<'EOF'
@@ -103,6 +99,13 @@ if [[ -d "${LEGACY_STATE_DIR}" || -f "${LEGACY_ENV_FILE}" || -d "${LEGACY_INSTAL
 
   rm -rf "${LEGACY_STATE_DIR}" "${LEGACY_INSTALL_DIR}"
   echo "Migrated legacy bookoo-lm-pi state/config into ${STATE_DIR} and cleaned old artifacts."
+fi
+
+# Install default /etc/default/brewbyproxy on fresh installs without clobbering existing config
+if [[ ! -f "${ENV_FILE}" && -f "${INSTALL_DIR}/brewbyproxy.env.example" ]]; then
+  mkdir -p "$(dirname "${ENV_FILE}")"
+  cp "${INSTALL_DIR}/brewbyproxy.env.example" "${ENV_FILE}"
+  chmod 0644 "${ENV_FILE}"
 fi
 
 # Migrate legacy default hostname bookoo-bridge -> brewbyproxy (never touches custom hostnames)
@@ -214,7 +217,7 @@ case "${1:-}" in
     rm -rf /opt/brewbyproxy/.venv
     ;;
   purge)
-    rm -rf /opt/brewbyproxy /var/lib/brewbyproxy
+    rm -rf /opt/brewbyproxy /var/lib/brewbyproxy /etc/default/brewbyproxy
     ;;
 esac
 
