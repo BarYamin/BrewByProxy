@@ -785,6 +785,8 @@ class ShotTracker:
 
         self._history: list[ShotRecord] = self._load_history()
         self._state: str = "idle"  # "idle" | "brewing" | "settling"
+        # Called with each newly recorded shot (``ShotRecord.to_dict()``), e.g. by the shot webhook.
+        self.on_shot_recorded: Optional[Callable[[dict[str, Any]], None]] = None
 
         # Active shot buffers
         self._started_mono: float = 0.0
@@ -1163,6 +1165,11 @@ class ShotTracker:
             record.peak_flow_gps,
             record.dial_in_label,
         )
+        if self.on_shot_recorded is not None:
+            try:
+                self.on_shot_recorded(record.to_dict())
+            except Exception:  # a listener must never break shot recording
+                log.exception("on_shot_recorded listener failed")
         return record
 
     def _load_history(self) -> list[ShotRecord]:
