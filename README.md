@@ -356,6 +356,7 @@ By default, the Web Portal requires no login for zero-friction home use. If othe
 
 ## Documentation & License
 
+- **Adding a new BLE scale driver:** [docs/ADDING_A_SCALE_DRIVER.md](docs/ADDING_A_SCALE_DRIVER.md) — ~150-line blueprint for plugging additional BLE espresso scales (Acaia, Decent, Timemore, Eureka, DiFluid, etc.) into `BaseScaleClient`.
 - **Release history:** [CHANGELOG.md](CHANGELOG.md)
 - **Security policy:** [SECURITY.md](SECURITY.md)
 - **License:** Released under the [MIT License](LICENSE).
