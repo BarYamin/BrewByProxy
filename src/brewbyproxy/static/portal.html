@@ -63,19 +63,33 @@
 
     <div class="card" id="shotCard">
       <div class="shot-hdr">
-        <h2 id="shotCardTitle">Last Shot &amp; Dial-In</h2>
-        <span class="badge" id="shotBadge">No shots yet</span>
+        <div class="shot-title">
+          <h2 id="shotCardTitle">Last Shot &amp; Dial-In</h2>
+          <span id="dialIn"><button type="button" class="bean-line" id="beanChip" aria-haspopup="dialog" aria-controls="beanSheet" aria-label="Beans and recipe" onclick="openBeanSheet()"><span id="beanName">House beans</span><span id="beanMeta"></span><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg></button></span>
+        </div>
+        <div class="shot-hdr-r">
+          <span class="badge" id="shotBadge">No shots yet</span>
+          <button type="button" class="taste-pill" id="tasteAsk" hidden aria-expanded="false" aria-controls="coach" onclick="toggleTastePick()"><span id="tasteTag">Taste</span><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button>
+        </div>
+      </div>
+      <div class="taste-panel" id="coach" hidden>
+        <div class="seg" role="group" aria-label="How did it taste?">
+          <button type="button" class="sour" data-taste="sour" aria-pressed="false" onclick="rateShot('taste','sour')">Sour</button>
+          <button type="button" class="balanced" data-taste="balanced" aria-pressed="false" onclick="rateShot('taste','balanced')">Balanced</button>
+          <button type="button" class="bitter" data-taste="bitter" aria-pressed="false" onclick="rateShot('taste','bitter')">Bitter</button>
+        </div>
+        <div class="seg seg-sm" id="coachStrength" role="group" aria-label="Strength" hidden>
+          <button type="button" data-strength="weak" aria-pressed="false" onclick="rateShot('strength','weak')">Weak</button>
+          <button type="button" data-strength="good" aria-pressed="false" onclick="rateShot('strength','good')">Strength ok</button>
+          <button type="button" data-strength="strong" aria-pressed="false" onclick="rateShot('strength','strong')">Strong</button>
+        </div>
+        <div class="taste-next" id="coachNext" hidden>
+          <button type="button" class="taste-act" id="coachWhyBtn" aria-haspopup="dialog" aria-controls="coachWhy" onclick="openCoachWhy()">
+            <span id="coachAction"></span><svg viewBox="0 0 24 24" aria-label="Why?"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.2"/></svg></button>
+          <button type="button" class="mini-btn primary" id="coachApply" hidden onclick="applyCoach()">Use</button>
+        </div>
       </div>
       <div class="sub" id="shotHint" style="margin-bottom:8px">Pull an espresso shot (&gt;= 5 g) to record extraction curve, drip-tail, and dial-in hints.</div>
-
-      <!-- Dial-in log: bean chip (always one line) → coach (after a shot) → why (on demand) -->
-      <div id="dialIn">
-        <button type="button" class="bean-chip" id="beanChip" aria-haspopup="dialog" aria-controls="beanSheet" onclick="openBeanSheet()">
-          <svg class="bean-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.7 6.3c2.9 2.9 2.4 8.1-1.1 11.6s-8.7 4-11.6 1.1-2.4-8.1 1.1-11.6 8.7-4 11.6-1.1z"/><path d="M17.7 6.3c-2.2 1.2-3.2 2.9-3.6 4.9s-1.6 4-4.4 4.9-3.1 1.3-4.7 3.4"/></svg>
-          <span class="bean-txt"><strong id="beanName">House beans</strong><span class="bean-meta" id="beanMeta">tap to set dose &amp; grind</span></span>
-          <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg>
-        </button>
-      </div>
 
       <div id="shotBody" style="display:none">
         <div class="shot-grid">
@@ -83,31 +97,6 @@
           <div class="shot-stat"><span class="m-lbl">1ST DROP / EXTRACTION</span><strong id="shotTime">--</strong></div>
           <div class="shot-stat"><span class="m-lbl">AVG / PEAK FLOW</span><strong id="shotFlow">--</strong></div>
           <div class="shot-stat"><span class="m-lbl">VALVE TIME / RECORDED</span><strong id="shotValve">--</strong></div>
-        </div>
-        <div class="taste" id="coach" hidden>
-          <button type="button" class="taste-ask" id="tasteAsk" aria-expanded="false" aria-controls="tastePick" onclick="toggleTastePick()">
-            <span>How did it taste?</span><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg>
-          </button>
-          <div class="taste-next" id="coachNext" hidden>
-            <button type="button" class="taste-tag" id="tasteTag" aria-expanded="false" aria-controls="tastePick" onclick="toggleTastePick()">Sour</button>
-            <button type="button" class="taste-act" id="coachWhyBtn" aria-haspopup="dialog" aria-controls="coachWhy" onclick="openCoachWhy()">
-              <span id="coachAction"></span><svg viewBox="0 0 24 24" aria-label="Why?"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.2"/></svg></button>
-            <button type="button" class="mini-btn primary" id="coachApply" hidden onclick="applyCoach()">Use</button>
-          </div>
-          <div class="taste-pick" id="tastePick" hidden>
-            <div class="taste-cap"><span>How did it taste?</span>
-              <button type="button" class="link-btn" onclick="toggleTastePick()">Close</button></div>
-            <div class="seg" role="group" aria-label="Taste">
-              <button type="button" class="sour" data-taste="sour" aria-pressed="false" onclick="rateShot('taste','sour')">Sour</button>
-              <button type="button" class="balanced" data-taste="balanced" aria-pressed="false" onclick="rateShot('taste','balanced')">Balanced</button>
-              <button type="button" class="bitter" data-taste="bitter" aria-pressed="false" onclick="rateShot('taste','bitter')">Bitter</button>
-            </div>
-            <div class="seg seg-sm" id="coachStrength" role="group" aria-label="Strength" hidden>
-              <button type="button" data-strength="weak" aria-pressed="false" onclick="rateShot('strength','weak')">Weak</button>
-              <button type="button" data-strength="good" aria-pressed="false" onclick="rateShot('strength','good')">Strength ok</button>
-              <button type="button" data-strength="strong" aria-pressed="false" onclick="rateShot('strength','strong')">Strong</button>
-            </div>
-          </div>
         </div>
         <div class="chart-bar">
           <div class="chart-readout" id="shotReadout">Hover or drag to inspect · scroll/pinch to zoom</div>

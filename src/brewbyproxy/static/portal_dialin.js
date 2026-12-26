@@ -1,11 +1,11 @@
 // ---- Dial-in log: beans, per-bean recipe, optional taste coach ---------------------------------
-// Layers: bean chip (one line) → bean sheet (bottom sheet on phones) · taste row (collapsed until
-// asked: "How did it taste?") → one next step → "Why?" sheet with the checks.
+// Layers: bean subtitle under the card title → bean sheet (bottom sheet on phones) · taste pill in
+// the card header → panel right below it (taste → one next step) → "Why?" sheet with the checks.
 
 let _dial = { active_id: null, finer_is_lower: true, beans: [] };
 let _histAllBeans = false;
 let _coachShot = null;
-let _tasteOpenFor = null;  // shot id whose taste picker is expanded
+let _tasteOpenFor = null;  // shot id whose taste panel is open
 let _activeBeanKey = '';
 let _coachEnabled = true;
 let _editBeanId = null;
@@ -22,9 +22,17 @@ function beanMetaText(b) {
   return parts.length ? parts.join(' · ') : 'tap to set dose & grind';
 }
 
+function beanLineMeta(b) {
+  // the subtitle stays quiet: only what is set, no call to action
+  const parts = [];
+  if (b.dose_in_g) parts.push(`${Number(b.dose_in_g).toFixed(1)} g`);
+  if (b.grind) parts.push(`grind ${b.grind}`);
+  return parts.length ? ` · ${parts.join(' · ')}` : '';
+}
+
 function renderBeanChip(bean) {
   document.getElementById('beanName').textContent = bean ? bean.name : 'House beans';
-  document.getElementById('beanMeta').textContent = bean ? beanMetaText(bean) : 'tap to set dose & grind';
+  document.getElementById('beanMeta').textContent = bean ? beanLineMeta(bean) : '';
 }
 
 function setDial(d) {
@@ -313,37 +321,40 @@ function flowLabel(label) {
   return head === 'Channeling Detected' ? 'Channeling' : `${head} flow`;
 }
 
+function setFlowBadge(badge, label) {
+  // "Fast flow": the word "flow" is a CSS suffix so phones can drop it (header shares the row)
+  const full = flowLabel(label);
+  const head = full.replace(/ flow$/, '');
+  badge.textContent = head;
+  if (head !== full) badge.dataset.suffix = ' flow'; else delete badge.dataset.suffix;
+}
+
 const TASTE_WORD = { sour: 'Sour', balanced: 'Balanced', bitter: 'Bitter' };
 
 function syncCoach(shot) {
   _coachShot = shot || null;
-  const coach = document.getElementById('coach');
+  const pill = document.getElementById('tasteAsk');
+  const panel = document.getElementById('coach');
   if (!shot || _liveRenderMode || !shot.advice || !_coachEnabled) {
-    coach.hidden = true;
+    pill.hidden = true;
+    panel.hidden = true;
     return;
   }
-  coach.hidden = false;
   const adv = shot.advice;
   const rated = adv.status !== 'needs_taste';
-  const pickOpen = _tasteOpenFor === shot.id;
-  coach.dataset.status = adv.status;
+  const open = _tasteOpenFor === shot.id;
+  pill.hidden = false;
+  pill.className = `taste-pill ${shot.taste || ''}`;
+  pill.setAttribute('aria-expanded', open ? 'true' : 'false');
+  pill.title = rated ? adv.action.label : 'How did it taste?';
+  document.getElementById('tasteTag').textContent = TASTE_WORD[shot.taste] || 'Taste';
+  panel.hidden = !open;
+  panel.dataset.status = adv.status;
   setPressed('#coach [data-taste]', 'data-taste', shot.taste || '');
   setPressed('#coach [data-strength]', 'data-strength', shot.strength || '');
-
-  const ask = document.getElementById('tasteAsk');
-  ask.hidden = rated || pickOpen;
-  const pick = document.getElementById('tastePick');
-  pick.hidden = !pickOpen;
   document.getElementById('coachStrength').hidden = !shot.taste;
-
-  const next = document.getElementById('coachNext');
-  next.hidden = !rated;
-  const tag = document.getElementById('tasteTag');
-  tag.textContent = `${TASTE_WORD[shot.taste] || 'Taste'}${shot.strength && shot.strength !== 'good' ? ` · ${shot.strength}` : ''}`;
-  tag.className = `taste-tag ${shot.taste || ''}`;
-  tag.setAttribute('aria-expanded', pickOpen ? 'true' : 'false');
-  ask.setAttribute('aria-expanded', pickOpen ? 'true' : 'false');
-  document.getElementById('coachAction').textContent = adv.status === 'dialed' ? '★ Dialed in – keep this recipe' : adv.action.label;
+  document.getElementById('coachNext').hidden = !rated;
+  document.getElementById('coachAction').textContent = adv.status === 'dialed' ? '★ Dialed in – keep this recipe' : adv.action.label.replace(/ → /g, '\u00a0→\u00a0');
 
   const apply = document.getElementById('coachApply');
   const bean = activeBean();
@@ -472,8 +483,6 @@ async function rateShot(kind, value) {
   const current = kind === 'taste' ? _coachShot.taste : _coachShot.strength;
   const payload = { id: _coachShot.id };
   payload[kind] = current === value ? null : value;  // tap again to clear
-  // a fresh taste collapses the picker so the next step shows; strength keeps it open
-  if (kind === 'taste' && payload.taste) _tasteOpenFor = null;
   try {
     await postDialIn('rate', payload);
     await fetchShotHistory();

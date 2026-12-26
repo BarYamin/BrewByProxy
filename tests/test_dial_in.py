@@ -294,11 +294,14 @@ def test_daemon_wires_bean_library_into_shots_status_and_portal() -> None:
     assert "shot_tracker.recipe_provider = beans.recipe_snapshot" in src
     assert '"dial_in": _dial_in_status()' in src and "get_shots=_decorated_shots" in src
     html = web_server.PORTAL_HTML
-    for el_id in ("beanChip", "beanList", "beanEditView", "coach", "tasteAsk", "tastePick", "coachApply", "coachStrength"):
+    for el_id in ("beanChip", "beanList", "beanEditView", "coach", "tasteAsk", "coachApply", "coachStrength"):
         assert f'id="{el_id}"' in html
-    # beans and the "why" details live in native bottom sheets; the taste row starts collapsed
+    # beans and the "why" details live in native bottom sheets; bean + taste sit in the card header,
+    # the taste panel starts closed
     assert '<dialog class="sheet" id="beanSheet"' in html and '<dialog class="sheet" id="coachWhy"' in html
-    assert 'id="coach" hidden' in html and 'id="tastePick" hidden' in html and 'id="coachNext" hidden' in html
+    assert 'id="coach" hidden' in html and 'id="tasteAsk" hidden' in html and 'id="coachNext" hidden' in html
+    hdr = html[html.index('<div class="shot-hdr">'):html.index('<div class="taste-panel"')]
+    assert 'id="beanChip"' in hdr and 'id="tasteAsk"' in hdr and 'id="shotBadge"' in hdr
     assert "[hidden] { display: none !important; }" in html  # flex rows must still hide
     # phones: no sideways scrolling, no iOS focus zoom (fields >= 16px)
     css = (web_server._STATIC_DIR / "portal.css").read_text(encoding="utf-8")

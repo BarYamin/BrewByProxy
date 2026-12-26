@@ -223,16 +223,6 @@
     input[type=text], input[type=password], input[type=number], input[type=date], select, textarea { font-size: 16px !important; }
   }
   .chev { width: 12px; height: 12px; flex: none; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .bean-chip {
-    display: flex; flex: none; width: 100%; min-width: 0; align-items: center; gap: 10px; text-align: left;
-    background: #13171d; border: 1px solid #242a32; border-radius: 12px; padding: 8px 12px; margin-bottom: 10px;
-    font-weight: 400; min-height: 48px;
-  }
-  .bean-chip:hover { background: #17202a; border-color: #34404d; }
-  .bean-ico { width: 22px; height: 22px; flex: none; fill: none; stroke: #c8a27a; stroke-width: 1.5; stroke-linecap: round; }
-  .bean-txt { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-  .bean-txt strong { font-size: 0.88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .bean-meta { font-size: 0.74rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* bottom sheet on phones, centered card on wider screens */
   .sheet {
@@ -292,24 +282,47 @@
   .link-btn.sheet-archive { display: block; margin: 10px auto 0; color: #ef9a9a; }
   .sheet-note { margin: 12px 0 0; text-align: center; }
 
-  /* taste coach: one slim row under the shot numbers, collapsed until asked */
-  .taste { margin: 2px 0 12px; }
-  .taste-ask {
-    display: flex; align-items: center; justify-content: space-between; width: 100%; min-width: 0; min-height: 40px;
-    background: transparent; border: 1px solid #242a32; border-radius: 10px; padding: 8px 12px;
-    color: var(--muted); font-weight: 500; font-size: 0.82rem; text-align: left;
+  /* card header: title + quiet bean subtitle on the left, flow badge + taste pill on the right */
+  .shot-hdr { align-items: flex-start; }
+  .shot-title { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+  .shot-title h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #shotBadge[data-suffix]::after { content: attr(data-suffix); }
+  @media (max-width: 400px) {
+    #shotBadge[data-suffix]::after { content: none; }
+    .bean-line #beanMeta { display: none; }  /* a half-cut recipe is noise; the sheet shows it */
   }
-  .taste-ask:hover { background: #151b22; color: var(--text); }
-  .taste-next { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; min-height: 44px; }
-  .taste-tag {
-    flex: none; min-width: 0; padding: 5px 11px; border-radius: 999px; font-size: 0.76rem; font-weight: 600;
-    background: #1b222b; border: 1px solid #36414e; color: #cfd8dc;
+  @media (max-width: 360px) { .shot-title h2 { font-size: 0.86rem; } }
+  .shot-hdr-r { display: flex; align-items: center; gap: 6px; flex: none; }
+  .bean-line {
+    display: inline-flex; align-items: center; gap: 2px; flex: none; min-width: 0; max-width: 100%;
+    background: none; border: 0; border-radius: 6px; padding: 2px 0; margin: 0;
+    color: var(--muted); font-size: 0.74rem; font-weight: 400; text-align: left;
   }
-  .taste-tag.sour { color: var(--amber); border-color: #8d6e1f; background: #221d10; }
-  .taste-tag.balanced { color: #a5d6a7; border-color: #2e7d32; background: #112016; }
-  .taste-tag.bitter { color: #ffab91; border-color: #8e4a2c; background: #24150f; }
+  .bean-line:hover { background: none; color: var(--text); }
+  .bean-line #beanName, .bean-line #beanMeta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .bean-line #beanName { flex: 0 1 auto; }
+  .bean-line #beanMeta { flex: 0 1000 auto; }  /* the recipe gives way first, the name stays */
+  .bean-line .chev { width: 10px; height: 10px; margin-left: 1px; }
+  .bean-meta { font-size: 0.74rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bean-txt { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+  .bean-txt strong { font-size: 0.88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .taste-pill {
+    display: inline-flex; align-items: center; gap: 4px; flex: none; min-width: 0; padding: 3px 8px 3px 10px;
+    border-radius: 999px; font-size: 0.74rem; font-weight: 700; letter-spacing: 0.02em;
+    background: transparent; border: 1px dashed #4a5563; color: #b0bec5;
+  }
+  .taste-pill:hover { background: #1b222b; color: var(--text); }
+  .taste-pill .chev { width: 10px; height: 10px; transition: transform 0.15s; }
+  .taste-pill[aria-expanded="true"] .chev { transform: rotate(180deg); }
+  .taste-pill.sour { border-style: solid; color: var(--amber); border-color: #8d6e1f; background: #221d10; }
+  .taste-pill.balanced { border-style: solid; color: #a5d6a7; border-color: #2e7d32; background: #112016; }
+  .taste-pill.bitter { border-style: solid; color: #ffab91; border-color: #8e4a2c; background: #24150f; }
+  .taste-panel { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; animation: panelIn 0.16s ease-out; }
+  @keyframes panelIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .taste-panel { animation: none; } }
+  .taste-next { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; }
   .taste-act {
-    min-width: 0; flex: none; display: flex; align-items: center; gap: 6px; text-align: left; padding: 6px 2px;
+    min-width: 0; flex: 1; display: flex; align-items: center; gap: 6px; text-align: left; padding: 6px 2px;
     background: none; border: 0; border-radius: 6px; font-size: 0.86rem; font-weight: 600; color: var(--text);
   }
   .taste-act:hover { background: none; }
@@ -321,8 +334,6 @@
   }
   .link-btn:hover { background: none; text-decoration: underline; }
   .mini-btn { flex: none; min-width: 0; padding: 6px 12px; font-size: 0.78rem; border-radius: 999px; }
-  .taste-pick { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
-  .taste-cap { display: flex; align-items: center; justify-content: space-between; font-size: 0.8rem; color: var(--muted); padding-left: 2px; }
   .seg { display: flex; width: 100%; background: #11151a; border: 1px solid #2b313a; border-radius: 10px; padding: 3px; gap: 3px; }
   .seg button {
     flex: 1; min-width: 0; padding: 9px 4px; border: 0; border-radius: 8px; background: transparent;

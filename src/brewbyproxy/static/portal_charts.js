@@ -449,6 +449,7 @@ function renderLiveExtraction(active) {
   body.style.display = 'block';
   const settling = active.state === 'settling';
   badge.className = 'badge ' + (settling ? 'settling' : 'live');
+  delete badge.dataset.suffix;
   badge.textContent = settling ? 'Live · Settling' : 'Live · Brewing';
   hint.textContent = settling
     ? 'Valve closed — measuring drip tail and computing dial-in summary...'
@@ -497,6 +498,7 @@ function renderSelectedShot() {
   if (!shot) {
     body.style.display = 'none';
     badge.className = 'badge';
+    delete badge.dataset.suffix;
     badge.textContent = 'No shots yet';
     hint.textContent = 'Pull an espresso shot (>= 5 g) to record extraction curve, drip-tail, and dial-in hints.';
     hint.style.display = '';
@@ -506,7 +508,7 @@ function renderSelectedShot() {
   selectedShotId = shot.id;
   body.style.display = 'block';
   badge.className = 'badge ' + (shot.dial_in_tag || 'balanced');
-  badge.textContent = flowLabel(shot.dial_in_label);
+  setFlowBadge(badge, shot.dial_in_label);
   badge.title = shot.dial_in_label || '';
   hint.textContent = shot.dial_in_hint || '';
   const errTxt = (shot.target_dose_g !== null && shot.target_dose_g !== undefined && shot.yield_error_g !== null && shot.yield_error_g !== undefined)
