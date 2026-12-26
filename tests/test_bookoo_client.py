@@ -298,7 +298,7 @@ async def test_bookoo_manual_pairing_no_autobind_and_dropdown_ui(tmp_path) -> No
     assert 'id="scanSelect"' in PORTAL_HTML
     assert "bindSelectedScale()" in PORTAL_HTML
     assert 'id="forgetBtn"' in PORTAL_HTML
-    assert "No scale paired — click Scan BOOKOO to choose one" in PORTAL_HTML
+    assert "No scale paired — click Scan Scales to choose one" in PORTAL_HTML
     assert "function buildSmoothPath(" in PORTAL_HTML
     assert "function smoothSeries(" in PORTAL_HTML
 
