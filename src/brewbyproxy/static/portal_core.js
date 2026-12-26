@@ -260,10 +260,10 @@ function applyStatus(d) {
     if (d.bookoo.serial_number) bkMeta.push(d.bookoo.serial_number);
     const bkMetaStr = bkMeta.length ? ` · ${bkMeta.join(' · ')}` : '';
     document.getElementById('bkSub').textContent = releaseActive
-      ? `Released for official BOOKOO app (${fmtCountdown(relRem)} left)`
+      ? `Released for official ${_scaleBrand} app (${fmtCountdown(relRem)} left)`
       : (d.bookoo.connected
         ? `Connected (${d.bookoo.battery}%)${bkMetaStr} · ${d.bookoo.bound_mac || ''}`
-        : (d.bookoo.bound_mac ? `Waiting for ${d.bookoo.bound_mac}...` : 'No scale paired — click Scan BOOKOO to choose one'));
+        : (d.bookoo.bound_mac ? `Waiting for ${d.bookoo.bound_mac}...` : 'No scale paired — click Scan Scales to choose one'));
     const pairShortcut = document.getElementById('pairShortcut');
     if (pairShortcut) pairShortcut.style.display = d.bookoo.bound_mac ? 'none' : 'inline-block';
     const scaleFw = d.bookoo.firmware_update || null;
@@ -441,7 +441,7 @@ function applyStatus(d) {
         ? `Advertising ${d.mini.advertise_name} (Pairing/Test ${pairRem}s)`
         : `Advertising ${d.mini.advertise_name}`;
     } else {
-      document.getElementById('lmSub').textContent = 'Smart Standby (advertises when BOOKOO turns ON)';
+      document.getElementById('lmSub').textContent = `Smart Standby (advertises when ${_scaleBrand} turns ON)`;
     }
 
     document.getElementById('staticMac').textContent = d.mini.static_mac || 'Unavailable';

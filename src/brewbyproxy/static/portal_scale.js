@@ -1,13 +1,13 @@
 async function tareScale() {
   const r = await fetch('/api/bookoo/tare', { method: 'POST' });
   const d = await r.json();
-  toast(d.ok ? 'Sent TARE to BOOKOO' : 'BOOKOO not connected');
+  toast(d.ok ? `Sent TARE to ${_scaleBrand}` : `${_scaleBrand} not connected`);
 }
 
 async function tareStartScale() {
   const r = await fetch('/api/bookoo/tare-start', { method: 'POST' });
   const d = await r.json();
-  toast(d.ok ? 'Sent TARE + START to BOOKOO' : 'BOOKOO not connected');
+  toast(d.ok ? `Sent TARE + START to ${_scaleBrand}` : `${_scaleBrand} not connected`);
 }
 
 async function toggleSmoothing(enabled) {
@@ -150,8 +150,8 @@ async function toggleRelease() {
   const r = await fetch(url, opts);
   const d = await r.json();
   toast(d.released_remaining_s > 0
-    ? 'Released BOOKOO for 5 min — connect with official app'
-    : 'Resumed BOOKOO auto-reconnect');
+    ? `Released ${_scaleBrand} for 5 min — connect with official app`
+    : `Resumed ${_scaleBrand} auto-reconnect`);
   poll();
 }
 
@@ -186,7 +186,7 @@ async function scanScales() {
   } catch (e) {
     msg.textContent = 'Scan failed.';
   } finally {
-    btn.disabled = false; btn.textContent = `Scan ${_scaleBrand}`;
+    btn.disabled = false; btn.textContent = 'Scan Scales';
   }
 }
 
@@ -220,7 +220,7 @@ async function forgetScale() {
   await fetch('/api/bookoo/forget', { method: 'POST' });
   document.getElementById('scanPicker').style.display = 'none';
   document.getElementById('scanMsg').textContent = '';
-  toast('Forgot BOOKOO scale — click Scan BOOKOO to pair a scale');
+  toast(`Forgot ${_scaleBrand} scale — click Scan Scales to pair a scale`);
   poll();
 }
 

@@ -67,7 +67,7 @@ async function toggleKeepalive(enabled) {
     method: 'POST', headers: {'Content-Type':'application/json'},
     body: JSON.stringify({ keepalive_when_off: enabled })
   });
-  toast(enabled ? '0.00g keepalive enabled (always advertise)' : 'Smart Standby enabled (advertise only with BOOKOO)');
+  toast(enabled ? '0.00g keepalive enabled (always advertise)' : `Smart Standby enabled (advertise only with ${_scaleBrand})`);
   poll();
 }
 

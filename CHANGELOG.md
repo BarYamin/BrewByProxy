@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 - **BrewByProxy visual branding:** Added the top-level `README.md` hero banner (`docs/assets/brewbyproxy-banner.jpg`) and canonical vector emblem (`docs/assets/brewbyproxy-icon.svg`), served unauthenticated Web Portal favicons and app icons (`/favicon.svg`, `/favicon.ico`, `/apple-touch-icon.png`) with dark `theme-color` metadata in `portal.html` & `unlock.html`, and shipped aligned Home Assistant integration brand icons (`custom_components/brewbyproxy/brand/{icon,icon@2x,dark_icon,dark_icon@2x}.png`).
+- **Felicita scale driver (Arc / Incline / Parallel):** `FelicitaBleClient` (`felicita_client.py`) subclasses `BaseScaleClient` and registers `FELICITA_DRIVER` (`SCALE_TYPE=felicita`; found by `auto` scans). It decodes the `0xFFE1` weight frames (weight, unit, battery; `felicita_protocol.py`), estimates flow with `ScaleFlowEstimator`, and sends the Felicita `T` / `R` / `S` / `C` commands for tare and timer. Its `ScaleCapabilities` enable only tare, timer and app release, so the portal and Home Assistant hide every BOOKOO-only control. Frames in a unit other than grams are dropped (never passed to Brew-by-Weight as grams). Generic portal texts (status, toasts, Scan button) now use the active scale's name. Home Assistant's `Scale BBW mode ready`, `Scale mode` and `Scale firmware` entities are unavailable when the scale lacks `modes` / `firmware_check`.
 
 ### Changed
 - **Rebranded & migrated to `BrewByProxy` (`v2.0.0`):**

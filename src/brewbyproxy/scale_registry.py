@@ -46,8 +46,10 @@ def _ensure_builtins_loaded() -> None:
         return
     _BUILTINS_LOADED = True
     from .bookoo_client import BOOKOO_DRIVER
+    from .felicita_client import FELICITA_DRIVER
 
     register_driver(BOOKOO_DRIVER)
+    register_driver(FELICITA_DRIVER)
 
 
 def get_driver(scale_type: str) -> ScaleDriver:

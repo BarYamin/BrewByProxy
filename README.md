@@ -58,7 +58,7 @@ Served directly from the Raspberry Pi at **`http://brewbyproxy.local`** (zero cl
 ### 5-Tab Web Portal (`http://brewbyproxy.local`)
 Zero external dependencies — served directly from the Pi in a mobile-friendly dark UI:
 - **`Live` tab:** Event-driven **10 Hz SSE Extraction Cockpit** (`/api/events?live=1`, pushing every scale reading within milliseconds whenever the scale is connected — while dosing, taring, or brewing) with large weight, flow rate (`g/s`), shot timer, battery %, live **Target Dose progress bar**, point-by-point **Weight & Flow SVG curve** while brewing (`Live · Brewing` → `Live · Settling`), quick **Tare / Tare + Start / Power Off** buttons, connection status badges, and the **Last Shot & Dial-In** interactive card.
-- **`Scale` tab:** **Scan BOOKOO** & pair/forget, **Scale Firmware Update** status (compact green `✓` when up to date, or update banner with release notes from BOOKOO's official Mini & Ultra endpoints), **Release BOOKOO (5 min)** (temporarily pauses bridge reconnect so you can update safely in the official BOOKOO N app), and full `0xFF12` scale controls.
+- **`Scale` tab:** **Scan Scales** & pair/forget, **Scale Firmware Update** status (compact green `✓` when up to date, or update banner with release notes from BOOKOO's official Mini & Ultra endpoints), **Release BOOKOO (5 min)** (temporarily pauses bridge reconnect so you can update safely in the official BOOKOO N app), and full `0xFF12` scale controls.
 - **`Brew & Bridge` tab:** Brew automations, bridge advertised name (`LMZ-BREWBYPROXY`), static MAC readout, **Pairing / Test Mode (3m)**, and Keepalive/Smart Standby toggle.
 - **`Labs` tab:** Dedicated home for experimental features — **Brew-by-Time (BBT)**, **Platter triple-tap gesture**, and **Touch Guard (`0x10`)** on Mini `v1.5.1+`.
 - **`System` tab:** 1-click SHA-256 verified GitHub OTA updates (**Stable** / **Beta**), optional **Portal Access Lock** (salted PBKDF2-SHA256 password protection for shared Wi-Fi), scrubbed JSON **Diagnostics Export**, verbose BLE packet logging toggle, and live scrolling log viewer.
@@ -100,7 +100,7 @@ Zero external dependencies — served directly from the Pi in a mobile-friendly 
 | **OS** | Raspberry Pi OS Lite 64-bit (Bookworm or newer; 32-bit `armhf` also works) |
 | **Storage & Power** | 8 GB+ microSD card + reliable 5V 1.5A–2.5A power supply placed within ~2–3 m of your Linea Mini |
 | **Network** | **2.4 GHz Wi-Fi** (note: Pi Zero 2 W does not support 5 GHz Wi-Fi) |
-| **Scale** | **BOOKOO Mini** (firmware v1.4.2+; v1.4.3+ recommended for `0x15` shutdown & `0xFF12` mode telemetry) or **BOOKOO Ultra** |
+| **Scale** | **BOOKOO Mini** (firmware v1.4.2+; v1.4.3+ recommended for `0x15` shutdown & `0xFF12` mode telemetry) or **BOOKOO Ultra**; also **Felicita Arc / Incline / Parallel** (weight, flow, battery, tare, timer; no BOOKOO-only controls) |
 | **Espresso Machine** | **La Marzocco Linea Mini** (connected / BBW-capable firmware paired via the official La Marzocco app) |
 | **Home Assistant** *(optional)* | Any modern Home Assistant instance on the same LAN (for HACS integration, Lovelace shot card, and triple-tap automations) |
 
@@ -190,11 +190,12 @@ Press `Ctrl+C` to exit logs.
 ## Step 5: Pair Your Scale (One-Time)
 
 1. Turn your **BOOKOO Mini / Ultra** ON near the Pi.
-2. Open **`http://brewbyproxy.local`** → **Scale** tab → click **Scan BOOKOO**.
+2. Open **`http://brewbyproxy.local`** → **Scale** tab → click **Scan Scales**.
 3. Pick your BOOKOO scale from the dropdown and click **Pair Scale**.
    - Its MAC address is saved to `/var/lib/brewbyproxy/state.json` and the Pi will reconnect automatically whenever you turn the scale on.
    - With **BBW Auto-Guard** enabled (default), the bridge automatically ensures the scale is in BBW-compatible **Timing** mode whenever it connects.
    - For lowest BBW lag, turn **Flow rate smoothing OFF** in the **Scale** tab.
+4. **Felicita scale instead?** The scan also lists Felicita scales (`SCALE_TYPE=auto`, the default). Pair it the same way; the bridge restarts once with the Felicita driver, and the portal and Home Assistant hide the controls the Felicita does not have. Brew-by-Weight works the same: the bridge estimates the flow rate from the weight stream, and tare/timer use the Felicita's own commands. Switch the scale to grams.
 
 ---
 
@@ -283,7 +284,7 @@ Edit and restart with `sudo systemctl restart brewbyproxy`:
 |---|---|---|
 | `ADVERTISE_NAME` | `LMZ-BREWBYPROXY` | Advertised BLE name (max 20 chars; can also be changed in the portal; migrated installs preserve `LMZ-BOOKOO`) |
 | `ADAPTER` | `hci0` | BlueZ HCI adapter |
-| `SCALE_TYPE` | `auto` | Scale driver backend (`auto` uses the paired scale's driver, defaulting to `bookoo`) |
+| `SCALE_TYPE` | `auto` | Scale driver: `auto` (type of the paired scale, `bookoo` if none), `bookoo` or `felicita` |
 | `SCALE_MAC` | *(empty)* | Optional pinned scale MAC (`BOOKOO_MAC` also supported; leave empty to pair via Web Portal) |
 | `WEB_PORT` | `80` | Web Portal HTTP port (`0` to disable; auto-falls back to `8080` if busy) |
 | `KEEPALIVE_WHEN_OFF` | `true` | `true` = 0.00 g keepalive; `false` = Smart Standby |

@@ -452,7 +452,7 @@ function renderLiveExtraction(active) {
   badge.textContent = settling ? 'Live · Settling' : 'Live · Brewing';
   hint.textContent = settling
     ? 'Valve closed — measuring drip tail and computing dial-in summary...'
-    : 'Streaming real-time weight & flow curve from BOOKOO scale...';
+    : `Streaming real-time weight & flow curve from ${_scaleBrand} scale...`;
 
   const curG = Number(active.current_weight_g || 0);
   const tgt = active.target_dose_g;
