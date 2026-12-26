@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "brewbyproxy"
-version = "2.0.0-beta.5"
+version = "2.0.0"
 description = "BrewByProxy — Headless Raspberry Pi / Linux BLE scale proxy for La Marzocco Linea Mini Brew-by-Weight"
 readme = "README.md"
 requires-python = ">=3.10"

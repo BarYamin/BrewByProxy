@@ -246,7 +246,7 @@ async def main() -> None:
     sock.close()
 
     srv = WebPortalServer(callbacks=cb, host="127.0.0.1", port=free_port)
-    srv._started_at -= 4321  # shows "up 1h 12m 01s"
+    srv._started_at -= 4321  # displays "up 1h 12m 01s" in connection details & System tab
     port = await srv.start()
     assert port is not None
     try:

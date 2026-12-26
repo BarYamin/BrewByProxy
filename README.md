@@ -11,15 +11,15 @@
 # BrewByProxy
 
 > [!IMPORTANT]
-> **Unofficial Community Project:** This is an independent, clean-room open-source interoperability project and is **not affiliated with, endorsed by, or supported by La Marzocco, Acaia, or BOOKOO**. All product names and trademarks belong to their respective owners.
+> **Unofficial Community Project:** This is an independent, clean-room open-source interoperability project and is **not affiliated with, endorsed by, or supported by La Marzocco, Acaia, BOOKOO, or Felicita**. All product names and trademarks belong to their respective owners.
 >
 > **Safety & Warranty:** Provided **"AS-IS"** under the MIT License without warranty of any kind. Never leave your espresso machine unattended while brewing — especially when using experimental features such as Brew-by-Time.
 
-**BrewByProxy** *(formerly `bookoo-lm-pi`)* is an always-on, headless Raspberry Pi / Linux Bluetooth Low Energy (BLE) scale proxy that connects third-party espresso scales (**BOOKOO Mini / Ultra**, with an extensible multi-scale driver architecture) directly to a **La Marzocco Linea Mini** Brew-by-Weight (BBW) gateway — complete with a built-in Web Portal, shot telemetry & dial-in analysis, platter gestures, and a native HACS Home Assistant integration.
+**BrewByProxy** *(formerly `bookoo-lm-pi`)* is an always-on, headless Raspberry Pi / Linux Bluetooth Low Energy (BLE) scale proxy that connects third-party espresso scales (**BOOKOO Mini / Ultra** and **Felicita Arc / Incline / Parallel**, with an [extensible multi-scale driver architecture](docs/ADDING_A_SCALE_DRIVER.md)) directly to a **La Marzocco Linea Mini** Brew-by-Weight (BBW) gateway — complete with a built-in Web Portal, shot telemetry & dial-in analysis, platter gestures, and a native HACS Home Assistant integration.
 
 ```mermaid
 flowchart LR
-    BK["BLE Espresso Scale<br/>(BOOKOO Mini / Ultra · 10 Hz)"] <-->|"BLE Central<br/>Weight, Tare, Timer, Controls"| PI["Raspberry Pi Zero 2 W<br/>BrewByProxy (BlueZ)<br/>Static Public MAC"]
+    BK["BLE Espresso Scale<br/>(BOOKOO · Felicita · 10 Hz)"] <-->|"BLE Central<br/>Weight, Tare, Timer, Controls"| PI["Raspberry Pi Zero 2 W<br/>BrewByProxy (BlueZ)<br/>Static Public MAC"]
     PI <-->|"BLE Peripheral (LMZ-BREWBYPROXY)<br/>20 Hz Direct-FD · 0x26 BBW"| LM["La Marzocco Linea Mini<br/>Brew-by-Weight Gateway"]
     PI <-->|"HTTP :80"| WEB["5-Tab Web Portal<br/>http://brewbyproxy.local"]
     PI -->|"Local-Push SSE<br/>/api/events"| HA["Home Assistant (HACS)<br/>Entities · Shot Card · Events"]
@@ -56,10 +56,10 @@ Served directly from the Raspberry Pi at **`http://brewbyproxy.local`** (zero cl
 - **Resilient BLE Recovery & Watchdog:** Includes direct-connect BLE fallback when discovery scans miss the scale, automatic **BlueZ stale-link recovery** (clears stuck `Connected` device objects after supervision timeouts), a **`bluetoothd` restart watchdog** that cleanly restarts the bridge so GATT services and advertising re-register automatically, and an HCI BLE disconnect reason monitor (logs exact codes such as `0x08` Supervision Timeout or `0x13` Remote User Terminated).
 
 ### 5-Tab Web Portal (`http://brewbyproxy.local`)
-Zero external dependencies — served directly from the Pi in a mobile-friendly dark UI:
-- **`Live` tab:** Event-driven **10 Hz SSE Extraction Cockpit** (`/api/events?live=1`, pushing every scale reading within milliseconds whenever the scale is connected — while dosing, taring, or brewing) with large weight, flow rate (`g/s`), shot timer, battery %, live **Target Dose progress bar**, point-by-point **Weight & Flow SVG curve** while brewing (`Live · Brewing` → `Live · Settling`), quick **Tare / Tare + Start / Power Off** buttons, connection status badges, and the **Last Shot & Dial-In** interactive card.
+Zero external dependencies — served directly from the Pi in a mobile-friendly dark UI with a **compact header connection capsule** (scale battery bar + low-battery alert bolt, Linea Mini brew-drip indicator, and an expandable diagnostics drawer with 1-click **Copy** visible on every tab):
+- **`Live` tab:** Event-driven **10 Hz SSE Extraction Cockpit** (`/api/events?live=1`, pushing every scale reading within milliseconds whenever the scale is connected — while dosing, taring, or brewing) with large weight, flow rate (`g/s`), shot timer, battery %, live **Target Dose progress bar**, point-by-point **Weight & Flow SVG curve** while brewing (`Live · Brewing` → `Live · Settling`), quick **Tare / Tare + Start / Power Off** buttons, and the **Last Shot & Dial-In** interactive card.
 - **`Scale` tab:** **Scan Scales** & pair/forget, **Scale Firmware Update** status (compact green `✓` when up to date, or update banner with release notes from BOOKOO's official Mini & Ultra endpoints), **Release scale (5 min)** (the button names the active scale; temporarily pauses bridge reconnect so the scale's official app can connect, e.g. BOOKOO N for firmware updates), and full `0xFF12` scale controls.
-- **`Brew & Bridge` tab:** Brew automations, bridge advertised name (`LMZ-BREWBYPROXY`), static MAC readout, **Pairing / Test Mode (3m)**, and Keepalive/Smart Standby toggle.
+- **`Brew` tab:** Brew automations, bridge advertised name (`LMZ-BREWBYPROXY`), static MAC readout, **Pairing / Test Mode (3m)**, and Keepalive/Smart Standby toggle.
 - **`Labs` tab:** Dedicated home for experimental features — **Brew-by-Time (BBT)**, **Platter triple-tap gesture**, and **Touch Guard (`0x10`)** on Mini `v1.5.1+`.
 - **`System` tab:** 1-click SHA-256 verified GitHub OTA updates (**Stable** / **Beta**), optional **Portal Access Lock** (salted PBKDF2-SHA256 password protection for shared Wi-Fi), scrubbed JSON **Diagnostics Export**, verbose BLE packet logging toggle, and live scrolling log viewer.
 
