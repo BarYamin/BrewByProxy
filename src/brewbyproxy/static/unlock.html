@@ -4,6 +4,11 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Unlock · BrewByProxy</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="icon" type="image/x-icon" sizes="32x32" href="/favicon.ico" />
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+<meta name="theme-color" content="#0f1216" />
+<meta name="apple-mobile-web-app-title" content="BrewByProxy" />
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
@@ -18,7 +23,9 @@
     background: #161b22; border: 1px solid #2b313a; border-radius: 16px;
     padding: 22px 20px;
   }
-  h1 { margin: 0 0 6px; font-size: 1.15rem; font-weight: 700; }
+  .brand-hdr { display: flex; align-items: center; gap: 11px; margin-bottom: 10px; }
+  .brand-hdr img { width: 38px; height: 38px; border-radius: 9px; flex: 0 0 auto; }
+  h1 { margin: 0; font-size: 1.15rem; font-weight: 700; }
   .sub { color: #8b949e; font-size: 0.84rem; line-height: 1.4; margin-bottom: 16px; }
   input[type="password"] {
     width: 100%; background: #0d1117; color: #e6edf3;
@@ -35,7 +42,10 @@
 </head>
 <body>
   <div class="card">
-    <h1>BrewByProxy</h1>
+    <div class="brand-hdr">
+      <img src="/favicon.svg" alt="" width="38" height="38" />
+      <h1>BrewByProxy</h1>
+    </div>
     <div class="sub">This bridge portal is password-protected. Your password is verified via challenge-response and never sent in plaintext.</div>
     <form id="unlockForm">
       <input type="password" id="pwInput" autocomplete="current-password" placeholder="Portal password" required autofocus />

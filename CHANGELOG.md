@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **BrewByProxy visual branding:** Added the top-level `README.md` hero banner (`docs/assets/brewbyproxy-banner.jpg`) and canonical vector emblem (`docs/assets/brewbyproxy-icon.svg`), served unauthenticated Web Portal favicons and app icons (`/favicon.svg`, `/favicon.ico`, `/apple-touch-icon.png`) with dark `theme-color` metadata in `portal.html` & `unlock.html`, and shipped aligned Home Assistant integration brand icons (`custom_components/brewbyproxy/brand/{icon,icon@2x,dark_icon,dark_icon@2x}.png`).
+
 ### Changed
 - **Rebranded & migrated to `BrewByProxy` (`v2.0.0`):**
   - Renamed the repository, Python package (`brewbyproxy`), Debian package (`brewbyproxy_<ver>_all.deb`), systemd unit (`brewbyproxy.service`), config/state paths (`/etc/default/brewbyproxy`, `/var/lib/brewbyproxy`, `/opt/brewbyproxy`), Web Portal titles (`BrewByProxy`), default BLE name (`LMZ-BREWBYPROXY` for fresh installs), and Home Assistant HACS integration (`custom_components/brewbyproxy` + `brewbyproxy-shot-card`).

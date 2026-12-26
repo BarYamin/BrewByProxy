@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="BrewByProxy">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="46%" r="58%">
+      <stop offset="0%" stop-color="#1a222c"/>
+      <stop offset="100%" stop-color="#0f1216"/>
+    </radialGradient>
+  </defs>
+  <rect x="1" y="1" width="62" height="62" rx="14" fill="url(#bg)" stroke="#2b313a" stroke-width="1.5"/>
+  <!-- BLE signal / steam arcs -->
+  <path d="M 21.83 15.20 A 15.20 15.20 0 0 1 42.17 15.20" fill="none" stroke="#4fc3f7" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M 24.91 18.62 A 10.60 10.60 0 0 1 39.09 18.62" fill="none" stroke="#4fc3f7" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M 27.92 21.97 A 6.10 6.10 0 0 1 36.08 21.97" fill="none" stroke="#4fc3f7" stroke-width="2.6" stroke-linecap="round"/>
+  <!-- Crema amber dot -->
+  <circle cx="32" cy="25.8" r="2.25" fill="#ffd54f"/>
+  <!-- Espresso demitasse cup + handle -->
+  <path d="M 21.5 31.2 H 42.5 V 35.4 C 42.5 41.3 38.2 45.2 32 45.2 C 25.8 45.2 21.5 41.3 21.5 35.4 Z" fill="none" stroke="#f0f4f8" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M 42.5 34.0 H 44.6 C 47.2 34.0 49.0 35.7 49.0 37.9 C 49.0 40.1 47.2 41.8 44.6 41.8 H 41.5" fill="none" stroke="#f0f4f8" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Digital espresso scale platform + cyan readout bar -->
+  <rect x="14.5" y="45.2" width="35" height="6.4" rx="2.6" fill="none" stroke="#f0f4f8" stroke-width="2.7"/>
+  <line x1="24.5" y1="48.4" x2="39.5" y2="48.4" stroke="#4fc3f7" stroke-width="1.9" stroke-linecap="round"/>
+</svg>

@@ -39,6 +39,15 @@ def _read_static(name: str) -> str:
     return (_STATIC_DIR / name).read_text(encoding="utf-8")
 
 
+def _read_static_bytes(name: str) -> bytes:
+    return (_STATIC_DIR / name).read_bytes()
+
+
+FAVICON_SVG = _read_static_bytes("favicon.svg")
+FAVICON_ICO = _read_static_bytes("favicon.ico")
+APPLE_TOUCH_ICON_PNG = _read_static_bytes("apple-touch-icon.png")
+
+
 _JS_AUTH_CRYPTO = (
     "\nconst __BK_SHA256 = (() => { const module = { exports: {} }; const define = undefined;\n"
     + _read_static("fast-sha256.min.js").rstrip()
@@ -355,6 +364,12 @@ class WebPortalServer:
             st, ct, raw = self._json_err("403 Forbidden", csrf_err)
             return st, ct, raw, []
         path, _, query = raw_path.partition("?")
+        if method == "GET" and path == "/favicon.svg":
+            return "200 OK", "image/svg+xml; charset=utf-8", FAVICON_SVG, ["Cache-Control: public, max-age=86400"]
+        if method == "GET" and path == "/favicon.ico":
+            return "200 OK", "image/x-icon", FAVICON_ICO, ["Cache-Control: public, max-age=86400"]
+        if method == "GET" and path == "/apple-touch-icon.png":
+            return "200 OK", "image/png", APPLE_TOUCH_ICON_PNG, ["Cache-Control: public, max-age=86400"]
         auth = self._auth
         auth_enabled = bool(auth and auth.is_enabled)
 
@@ -1035,15 +1050,19 @@ class WebPortalServer:
         extra_headers: Optional[list[str]] = None,
     ) -> None:
         extra = ""
+        has_cache_ctl = False
         if content_type.lower().startswith("text/html"):
             extra += f"Content-Security-Policy: {HTML_CSP}\r\n"
         for hdr in extra_headers or []:
+            if hdr.lower().startswith("cache-control:"):
+                has_cache_ctl = True
             extra += f"{hdr}\r\n"
+        cache_line = "" if has_cache_ctl else "Cache-Control: no-store\r\n"
         header = (
             f"HTTP/1.1 {status}\r\n"
             f"Content-Type: {content_type}\r\n"
             f"Content-Length: {len(payload)}\r\n"
-            f"Cache-Control: no-store\r\n"
+            f"{cache_line}"
             f"X-Content-Type-Options: nosniff\r\n"
             f"X-Frame-Options: SAMEORIGIN\r\n"
             f"Referrer-Policy: no-referrer\r\n"

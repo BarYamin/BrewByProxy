@@ -1,8 +1,14 @@
-# BrewByProxy
+<p align="center">
+  <img src="docs/assets/brewbyproxy-banner.jpg" alt="BrewByProxy — BLE Espresso Scale Proxy for La Marzocco Linea Mini" width="100%" />
+</p>
 
-[![CI](https://github.com/BarYamin/BrewByProxy/actions/workflows/ci.yml/badge.svg)](https://github.com/BarYamin/BrewByProxy/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/)
+<p align="center">
+  <a href="https://github.com/BarYamin/BrewByProxy/actions/workflows/ci.yml"><img src="https://github.com/BarYamin/BrewByProxy/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" /></a>
+  <a href="https://hacs.xyz/"><img src="https://img.shields.io/badge/HACS-Custom-41BDF5.svg" alt="HACS Custom" /></a>
+</p>
+
+# BrewByProxy
 
 > [!IMPORTANT]
 > **Unofficial Community Project:** This is an independent, clean-room open-source interoperability project and is **not affiliated with, endorsed by, or supported by La Marzocco, Acaia, or BOOKOO**. All product names and trademarks belong to their respective owners.

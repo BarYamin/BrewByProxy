@@ -1005,3 +1005,61 @@ async def test_live_sse_wakes_immediately_when_scale_connected() -> None:
         await writer.wait_closed()
     finally:
         await srv.stop()
+
+
+@pytest.mark.asyncio
+async def test_brand_favicons_and_ha_brand_assets(tmp_path) -> None:
+    """Favicon/app icons are served unauthenticated and HA brand PNGs are present and valid."""
+    from pathlib import Path
+    from brewbyproxy import web_server as ws
+    from brewbyproxy.portal_auth import PortalAuthManager, derive_pbkdf2
+    from brewbyproxy.web_server import PortalCallbacks, WebPortalServer
+
+    auth = PortalAuthManager(tmp_path, iterations=10_000)
+    salt = b"\x11" * 16
+    digest = derive_pbkdf2("secret-pass", salt, iterations=10_000)
+    auth.set_verifier(
+        new_salt_hex=salt.hex(),
+        new_digest_hex=digest.hex(),
+        new_iterations=10_000,
+        client_nonce="a" * 32,
+    )
+
+    async def _noop(*_a, **_kw):
+        return True
+
+    cb = PortalCallbacks(
+        get_status=lambda: {"bookoo": {}, "mini": {}, "logs": []},
+        scan_bookoo=lambda: asyncio.sleep(0, result=[]),
+        bind_bookoo=_noop,
+        forget_bookoo=_noop,
+        tare_bookoo=_noop,
+        set_advertise_name=_noop,
+        set_keepalive_when_off=_noop,
+        start_pairing=lambda: asyncio.sleep(0, result=180),
+        stop_pairing=_noop,
+        clear_logs=lambda: None,
+    )
+    srv = WebPortalServer(callbacks=cb, auth=auth)
+
+    st, ct, raw, hdrs = await srv._dispatch_full("GET", "/favicon.svg", b"")
+    assert st == "200 OK" and "image/svg+xml" in ct and b"<svg" in raw
+    assert any("public" in h for h in hdrs)
+
+    st, ct, raw, _ = await srv._dispatch_full("GET", "/favicon.ico", b"")
+    assert st == "200 OK" and ct == "image/x-icon" and raw[:4] == b"\x00\x00\x01\x00"
+
+    st, ct, raw, _ = await srv._dispatch_full("GET", "/apple-touch-icon.png", b"")
+    assert st == "200 OK" and ct == "image/png" and raw[:8] == b"\x89PNG\r\n\x1a\n"
+
+    for html in (ws.PORTAL_HTML, ws.UNLOCK_HTML):
+        assert 'href="/favicon.svg"' in html
+        assert 'href="/favicon.ico"' in html
+        assert 'href="/apple-touch-icon.png"' in html
+
+    repo_root = Path(__file__).resolve().parents[1]
+    assert (repo_root / "docs" / "assets" / "brewbyproxy-banner.jpg").read_bytes()[:2] == b"\xff\xd8"
+    assert b"<svg" in (repo_root / "docs" / "assets" / "brewbyproxy-icon.svg").read_bytes()
+    brand_dir = repo_root / "custom_components" / "brewbyproxy" / "brand"
+    for fname in ("icon.png", "icon@2x.png", "dark_icon.png", "dark_icon@2x.png"):
+        assert (brand_dir / fname).read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
