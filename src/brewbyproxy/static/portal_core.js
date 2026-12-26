@@ -172,6 +172,7 @@ function syncScaleDriverUi(bk) {
 
 const CONN_OPEN_KEY = 'bridge.connDetailsOpen';
 let _connDebugText = '';
+let _connUserToggled = false;
 
 function setConnDetailsOpen(open) {
   const panel = document.getElementById('connDetails');
@@ -184,6 +185,7 @@ function setConnDetailsOpen(open) {
 
 function toggleConnDetails() {
   const open = document.getElementById('connDetails').hidden;
+  _connUserToggled = true;
   setConnDetailsOpen(open);
   try { localStorage.setItem(CONN_OPEN_KEY, open ? '1' : '0'); } catch (_) {}
 }
@@ -241,7 +243,9 @@ function syncConnStrip(d) {
   const lmDot = document.getElementById('lmDot');
   document.getElementById('bkDotDetail').className = bkDot.className;
   document.getElementById('lmDotDetail').className = lmDot.className;
-  let bkPill = 'No scale';
+  let bkPill = 'Pair scale';
+  // First run: open the details so the "Pair a scale" link is visible without a click.
+  if (!bk.bound_mac && !_connUserToggled) setConnDetailsOpen(true);
   if (relRem > 0) bkPill = `${_scaleBrand} released`;
   else if (bk.connected && bk.fresh) bkPill = `${_scaleBrand} ${bk.battery}%`;
   else if (bk.bound_mac) bkPill = `${_scaleBrand} …`;

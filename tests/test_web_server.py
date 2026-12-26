@@ -1085,6 +1085,17 @@ def test_header_connection_strip_markup_and_debug_rows() -> None:
     assert "<h2>Connection Status</h2>" not in html
     assert "syncConnStrip(d);" in html and "restoreConnDetails();" in html
 
+    # Every field the debug rows show must wake the SSE stream when it changes
+    base = {"bookoo": {"scanning": False, "rssi": -60}, "mini": {"notify_transport": "a", "keepalive_when_off": True, "ble_debug": False}}
+    key = ws.WebPortalServer._event_change_key(base)
+    for section, field, value in (
+        ("bookoo", "scanning", True), ("bookoo", "rssi", -70), ("mini", "notify_transport", "b"),
+        ("mini", "keepalive_when_off", False), ("mini", "ble_debug", True),
+    ):
+        changed = {k: dict(v) for k, v in base.items()}
+        changed[section][field] = value
+        assert ws.WebPortalServer._event_change_key(changed) != key, field
+
     # /api/status exposes the scale's last scan RSSI for the debug rows
     assert isinstance(BaseScaleClient.last_rssi, property)
     import inspect
