@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Dial-in log (Web Portal → Live → Last Shot):** Beans with their own recipe (name, roast date, dose in, grind; `beans.json`), switched from a one-line bean chip; every shot stores the active recipe. A taste-first coach under the last shot asks *How did it taste?* (Sour · Balanced · Bitter, then optional strength) and gives **one** next step: grind finer/coarser with the exact setting (one tap applies it to the bean), a longer/shorter shot with the new yield and ratio, puck prep first after channeling, or *Dialed in* (saved as the bean's best shot). It never bounces between two settings that already tasted sour and bitter; it suggests the midpoint. **Why?** opens traffic-light checks (ratio, time, flow, bean age, taste), what changed since the last shot of the same beans, and a field to correct the shot's recipe. Shots compare only with the same beans; history filters by bean and shows ratio, grind and taste. Live ratio next to the target bar. `/api/dialin` (+ `/api/dialin/{bean,select,settings,rate,shot-recipe}`), `dial_in` in `/api/status`, new CSV columns.
+
 ### Changed
 - **Rebranded & migrated to `BrewByProxy` (`v2.0.0`):**
   - Renamed the repository, Python package (`brewbyproxy`), Debian package (`brewbyproxy_<ver>_all.deb`), systemd unit (`brewbyproxy.service`), config/state paths (`/etc/default/brewbyproxy`, `/var/lib/brewbyproxy`, `/opt/brewbyproxy`), Web Portal titles (`BrewByProxy`), default BLE name (`LMZ-BREWBYPROXY` for fresh installs), and Home Assistant HACS integration (`custom_components/brewbyproxy` + `brewbyproxy-shot-card`).

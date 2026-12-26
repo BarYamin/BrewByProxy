@@ -14,6 +14,7 @@ from typing import Any
 
 from . import acaia_protocol as acaia
 from . import bluez_watchdog
+from . import dial_in
 from . import scale_registry
 from .bluez_gatt import LineaMiniBluezServer
 from .diagnostics import build_diagnostics_bundle, collect_bluetooth_probe
@@ -112,6 +113,8 @@ async def run_daemon(
     effective_bbt_enabled = bool(saved.get("brew_by_time_enabled", False))
 
     shot_tracker = ShotTracker(shots_file=state_file.parent / "shots.json")
+    beans = dial_in.BeanLibrary.load(state_file.parent / "beans.json")
+    shot_tracker.recipe_provider = beans.recipe_snapshot
     session = BridgeSession(shot_tracker=shot_tracker)
     session.keepalive_when_off = effective_keepalive
     session.ble_debug = effective_ble_debug
@@ -309,7 +312,8 @@ async def run_daemon(
             },
             "ota": ota.get_cached_status(),
             "active_shot": shot_tracker.active_shot_snapshot(),
-            "last_shot": shot_tracker.last_shot_summary(),
+            "last_shot": _last_shot_with_advice(),
+            "dial_in": _dial_in_status(),
             "logs": log_buffer.snapshot(),
         }
 
@@ -426,6 +430,55 @@ async def run_daemon(
         )
         return session.brew_by_time_from_first_drop
 
+    def _decorated_shots() -> list[dict[str, Any]]:
+        history = shot_tracker.get_history()
+        return dial_in.decorate_history(history, finer_is_lower=beans.finer_is_lower)
+
+    def _last_shot_with_advice() -> Optional[dict[str, Any]]:
+        summaries = shot_tracker.get_summaries()
+        if not summaries:
+            return None
+        same_bean = [s for s in summaries[1:] if summaries[0].get("bean_id") and s.get("bean_id") == summaries[0]["bean_id"]]
+        return dial_in.decorate_history(summaries[:1] + same_bean, finer_is_lower=beans.finer_is_lower)[0]
+
+    def _dial_in_status() -> dict[str, Any]:
+        bean = beans.active
+        return {"active_bean": bean.to_dict() if bean is not None else None, "bean_count": len(beans.beans)}
+
+    async def _dial_in_action(action: str, req: dict[str, Any]) -> dict[str, Any]:
+        """Portal dial-in API: beans (create/update/select), grinder direction, shot rating / recipe fix."""
+        if action == "bean":
+            beans.upsert(req)
+        elif action == "select":
+            beans.select(req.get("id"))
+        elif action == "settings":
+            beans.finer_is_lower = bool(req.get("finer_is_lower", True))
+            beans.save()
+        elif action == "rate":
+            shot_id = str(req.get("id") or "")
+            patch = {k: req[k] for k in ("taste", "strength") if k in req}
+            beans.record_rating(shot_tracker.update_shot(shot_id, patch))
+        elif action == "shot-recipe":
+            shot_id = str(req.get("id") or "")
+            patch: dict[str, Any] = {k: req[k] for k in ("dose_in_g", "grind") if k in req}
+            if "bean_id" in req:
+                bean = beans.get(req.get("bean_id"))
+                patch.update(
+                    {"bean_id": bean.bean_id, "bean_name": bean.name, "roast_date": bean.roast_date}
+                    if bean is not None
+                    else {"bean_id": None, "bean_name": None, "roast_date": None}
+                )
+            if "dose_in_g" in patch:
+                patch["dose_in_g"] = dial_in._parse_dose(patch["dose_in_g"])
+            shot_tracker.update_shot(shot_id, patch)
+        else:
+            raise ValueError(f"Unknown dial-in action {action!r}")
+        web_server.notify_update()
+        return {"ok": True, **beans.to_status()}
+
+    def _dial_in_state() -> dict[str, Any]:
+        return beans.to_status()
+
     def _clear_shots() -> None:
         shot_tracker.clear_history()
         if session.brew_by_time_enabled:
@@ -510,7 +563,9 @@ async def run_daemon(
             start_pairing=_start_pairing,
             stop_pairing=_stop_pairing,
             clear_logs=log_buffer.clear,
-            get_shots=shot_tracker.get_history,
+            get_shots=_decorated_shots,
+            dial_in=_dial_in_action,
+            get_dial_in=_dial_in_state,
             clear_shots=_clear_shots,
             get_diagnostics=_get_diagnostics,
             ota_set_channel=_ota_set_channel,

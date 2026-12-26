@@ -51,6 +51,7 @@ Zero external dependencies — served directly from the Pi in a mobile-friendly 
 - **`System` tab:** 1-click SHA-256 verified GitHub OTA updates (**Stable** / **Beta**), optional **Portal Access Lock** (salted PBKDF2-SHA256 password protection for shared Wi-Fi), scrubbed JSON **Diagnostics Export**, verbose BLE packet logging toggle, and live scrolling log viewer.
 
 ### Shot Tracker & Dial-In Coach
+- **Dial-in log:** pick your beans (each keeps its own dose in, grind and best shot), rate each shot's taste, and get one concrete next step (e.g. *Grind finer · 14 → 13*, applied with one tap). Tap **Why?** for the checks behind it and what changed since the last shot of the same beans.
 - Automatically records every real espresso pull (`>= 5 g`), ignoring empty group flushes.
 - Measures **final yield**, **valve-cut weight + drip tail**, **1st-drop time**, **extraction time**, **average & steady peak flow**, **initial first-drop surge**, and **target dose error** (when the Linea Mini reports an active Dose target).
 - Interactive zoomable/hoverable **Weight + Flow SVG curve**, automatic **channeling detection**, and dial-in classification (**Balanced**, **Fast**, **Slow**, **Choked**, **Channeling**).

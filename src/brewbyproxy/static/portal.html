@@ -67,6 +67,66 @@
         <span class="badge" id="shotBadge">No shots yet</span>
       </div>
       <div class="sub" id="shotHint" style="margin-bottom:8px">Pull an espresso shot (&gt;= 5 g) to record extraction curve, drip-tail, and dial-in hints.</div>
+
+      <!-- Dial-in log: bean chip (always one line) → coach (after a shot) → why (on demand) -->
+      <div id="dialIn">
+        <button type="button" class="bean-chip" id="beanChip" aria-expanded="false" aria-controls="beanSheet" onclick="toggleBeanSheet()">
+          <span class="bean-ico" aria-hidden="true">☕</span>
+          <span class="bean-txt"><strong id="beanName">Add your beans</strong><span class="bean-meta" id="beanMeta">for ratio &amp; dial-in coaching</span></span>
+          <span class="conn-caret" aria-hidden="true">▾</span>
+        </button>
+        <div class="bean-sheet" id="beanSheet" hidden>
+          <label class="bean-field bean-pick">Beans
+            <select id="beanSelect" onchange="onBeanSelect(this.value)"></select>
+          </label>
+          <div class="bean-grid">
+            <label class="bean-field">Name<input type="text" id="beanNameIn" maxlength="48" placeholder="e.g. Ethiopia Guji" /></label>
+            <label class="bean-field">Roasted<input type="date" id="beanRoastIn" /></label>
+            <label class="bean-field">Dose in (g)<input type="number" id="beanDoseIn" min="5" max="30" step="0.1" inputmode="decimal" placeholder="18.0" /></label>
+            <label class="bean-field">Grind<input type="text" id="beanGrindIn" maxlength="12" placeholder="e.g. 14" /></label>
+          </div>
+          <label class="toggle-row bean-dir"><input type="checkbox" id="finerLowerIn" checked /><span>Lower grind number = finer <span class="sub">(most grinders)</span></span></label>
+          <div class="sub" id="beanBest"></div>
+          <div class="actions">
+            <button class="primary" type="button" onclick="saveBean()">Save recipe</button>
+            <button type="button" id="beanArchiveBtn" onclick="archiveBean()">Finished bag</button>
+          </div>
+          <div class="sub">Recipe for your next shots. Each bean keeps its own recipe and its own dial-in history.</div>
+        </div>
+
+        <div class="coach" id="coach" hidden>
+          <div class="coach-rate" id="coachRate">
+            <span class="coach-q" id="coachQ">How did it taste?</span>
+            <div class="chips" role="group" aria-label="Taste">
+              <button type="button" class="chip sour" data-taste="sour" aria-pressed="false" onclick="rateShot('taste','sour')">Sour</button>
+              <button type="button" class="chip balanced" data-taste="balanced" aria-pressed="false" onclick="rateShot('taste','balanced')">Balanced</button>
+              <button type="button" class="chip bitter" data-taste="bitter" aria-pressed="false" onclick="rateShot('taste','bitter')">Bitter</button>
+            </div>
+            <div class="chips chips-sub" id="coachStrength" role="group" aria-label="Strength" hidden>
+              <span class="sub">Strength</span>
+              <button type="button" class="chip" data-strength="weak" aria-pressed="false" onclick="rateShot('strength','weak')">Weak</button>
+              <button type="button" class="chip" data-strength="good" aria-pressed="false" onclick="rateShot('strength','good')">Good</button>
+              <button type="button" class="chip" data-strength="strong" aria-pressed="false" onclick="rateShot('strength','strong')">Strong</button>
+            </div>
+          </div>
+          <div class="coach-next" id="coachNext">
+            <span class="m-lbl" id="coachKicker">NEXT SHOT</span>
+            <strong id="coachAction">—</strong>
+            <div class="sub" id="coachDetail"></div>
+            <div class="coach-btns">
+              <button type="button" class="primary" id="coachApply" hidden onclick="applyCoach()">Use it</button>
+              <button type="button" class="link-btn" id="coachWhyBtn" aria-expanded="false" aria-controls="coachWhy" onclick="toggleCoachWhy()">Why? <span class="conn-caret" aria-hidden="true">▾</span></button>
+            </div>
+          </div>
+          <div class="coach-why" id="coachWhy" hidden>
+            <ul class="checks" id="coachChecks"></ul>
+            <div class="coach-changes" id="coachChanges"></div>
+            <div class="coach-shot" id="coachShot"></div>
+            <div class="sub coach-principle" id="coachPrinciple"></div>
+          </div>
+        </div>
+      </div>
+
       <div id="shotBody" style="display:none">
         <div class="shot-grid">
           <div class="shot-stat"><span class="m-lbl">YIELD (CUT + DRIP)</span><strong id="shotYield">--</strong></div>

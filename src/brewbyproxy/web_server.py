@@ -53,6 +53,7 @@ UNLOCK_HTML = _read_static("unlock.html").replace(
 _PORTAL_JS_PARTS = (
     "portal_core.js",
     "portal_charts.js",
+    "portal_dialin.js",
     "portal_scale.js",
     "portal_brew.js",
     "portal_system.js",
@@ -136,6 +137,8 @@ class PortalCallbacks:
     ota_github_install: Optional[Callable[[], Awaitable[dict[str, Any]]]] = None
     get_shots: Optional[Callable[[], list[dict[str, Any]]]] = None
     clear_shots: Optional[Callable[[], None]] = None
+    get_dial_in: Optional[Callable[[], dict[str, Any]]] = None
+    dial_in: Optional[Callable[[str, dict[str, Any]], Awaitable[dict[str, Any]]]] = None
     get_diagnostics: Optional[Callable[[str], Awaitable[dict[str, Any]]]] = None
 
 
@@ -795,6 +798,22 @@ class WebPortalServer:
             bundle = await self._cb.get_diagnostics(note)
             return self._json_ok(bundle)
 
+        if method == "GET" and path == "/api/dialin":
+            if self._cb.get_dial_in is None:
+                return self._json_err("501 Not Implemented", "Dial-in log unavailable")
+            return self._json_ok(self._cb.get_dial_in())
+
+        if method == "POST" and path.startswith("/api/dialin/"):
+            if self._cb.dial_in is None:
+                return self._json_err("501 Not Implemented", "Dial-in log unavailable")
+            action = path[len("/api/dialin/"):]
+            if action not in ("bean", "select", "settings", "rate", "shot-recipe"):
+                return self._json_err("404 Not Found", "Unknown dial-in action")
+            try:
+                return self._json_ok(await self._cb.dial_in(action, self._parse_json(body)))
+            except ValueError as exc:
+                return self._json_err("400 Bad Request", str(exc))
+
         if method == "GET" and path == "/api/shots":
             shots = self._cb.get_shots() if self._cb.get_shots is not None else []
             return self._json_ok({"shots": shots})
@@ -924,6 +943,12 @@ class WebPortalServer:
             last_shot.get("id"),
             last_shot.get("final_weight_g"),
             last_shot.get("dial_in_tag"),
+            last_shot.get("taste"),
+            last_shot.get("strength"),
+            last_shot.get("grind"),
+            last_shot.get("dose_in_g"),
+            last_shot.get("bean_id"),
+            json.dumps((snap.get("dial_in") or {}).get("active_bean"), sort_keys=True),
             snap.get("version"),
         )
 

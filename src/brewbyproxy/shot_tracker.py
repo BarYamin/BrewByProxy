@@ -52,6 +52,9 @@ class ShotDiagnosis:
     channeling_detected: bool = False
 
 
+DIAL_IN_TASTES = ("sour", "balanced", "bitter")
+DIAL_IN_STRENGTHS = ("weak", "good", "strong")
+
 @dataclass
 class ShotRecord:
     """Completed espresso shot summary and downsampled extraction curve."""
@@ -75,6 +78,14 @@ class ShotRecord:
     yield_error_g: Optional[float] = None
     flow_source: Optional[str] = None
     initial_surge_gps: Optional[float] = None
+    # Dial-in log: recipe snapshot of the active bean when the shot was pulled, plus the taste rating.
+    bean_id: Optional[str] = None
+    bean_name: Optional[str] = None
+    roast_date: Optional[str] = None
+    dose_in_g: Optional[float] = None
+    grind: Optional[str] = None
+    taste: Optional[str] = None
+    strength: Optional[str] = None
     curve: list[list[float]] = field(default_factory=list)
 
     def to_summary_dict(self) -> dict[str, Any]:
@@ -99,6 +110,13 @@ class ShotRecord:
             "target_dose_g": self.target_dose_g,
             "yield_error_g": self.yield_error_g,
             "flow_source": self.flow_source,
+            "bean_id": self.bean_id,
+            "bean_name": self.bean_name,
+            "roast_date": self.roast_date,
+            "dose_in_g": self.dose_in_g,
+            "grind": self.grind,
+            "taste": self.taste,
+            "strength": self.strength,
         }
 
     def to_dict(self) -> dict[str, Any]:
@@ -119,6 +137,9 @@ class ShotRecord:
             target_dose = raw.get("target_dose_g")
             yield_err = raw.get("yield_error_g")
             initial_surge = raw.get("initial_surge_gps")
+            dose_in = raw.get("dose_in_g")
+            taste = raw.get("taste") if raw.get("taste") in DIAL_IN_TASTES else None
+            strength = raw.get("strength") if raw.get("strength") in DIAL_IN_STRENGTHS else None
             mode = str(raw.get("brew_mode") or "bbw").strip().lower()
             if mode not in ("bbw", "bbt"):
                 mode = "bbw"
@@ -142,6 +163,13 @@ class ShotRecord:
                 yield_error_g=round(float(yield_err), 2) if yield_err is not None else None,
                 flow_source=str(raw["flow_source"]) if raw.get("flow_source") else None,
                 initial_surge_gps=round(float(initial_surge), 2) if initial_surge is not None else None,
+                bean_id=str(raw["bean_id"]) if raw.get("bean_id") else None,
+                bean_name=str(raw["bean_name"]) if raw.get("bean_name") else None,
+                roast_date=str(raw["roast_date"]) if raw.get("roast_date") else None,
+                dose_in_g=round(float(dose_in), 1) if dose_in is not None else None,
+                grind=str(raw["grind"]) if raw.get("grind") else None,
+                taste=taste,
+                strength=strength,
                 curve=curve[:MAX_CURVE_POINTS],
             )
         except Exception:
@@ -615,6 +643,12 @@ def render_shots_csv(shots: list[dict[str, Any]]) -> str:
         "dial_in_label",
         "channeling_detected",
         "flow_source",
+        "bean_name",
+        "roast_date",
+        "dose_in_g",
+        "grind",
+        "taste",
+        "strength",
     ]
     buf = io.StringIO()
     writer = csv.writer(buf, lineterminator="\n")
@@ -784,6 +818,8 @@ class ShotTracker:
         self._max_history = max(1, int(max_history))
 
         self._history: list[ShotRecord] = self._load_history()
+        # Returns the active bean's recipe (dial_in.BeanLibrary.recipe_snapshot) for new shots.
+        self.recipe_provider: Optional[Callable[[], dict[str, Any]]] = None
         self._state: str = "idle"  # "idle" | "brewing" | "settling"
 
         # Active shot buffers
@@ -855,9 +891,40 @@ class ShotTracker:
     def get_history(self) -> list[dict[str, Any]]:
         return [shot.to_dict() for shot in self._history]
 
+    def get_summaries(self) -> list[dict[str, Any]]:
+        """Newest-first shot summaries without curves (cheap, for the dial-in coach)."""
+        return [shot.to_summary_dict() for shot in self._history]
+
     def clear_history(self) -> None:
         self._history.clear()
         self._save_history()
+
+    def update_shot(self, shot_id: str, patch: dict[str, Any]) -> dict[str, Any]:
+        """Sets the taste rating and/or corrects the recipe snapshot of a recorded shot."""
+        shot = next((s for s in self._history if s.shot_id == shot_id), None)
+        if shot is None:
+            raise ValueError("Unknown shot")
+        if "taste" in patch:
+            taste = patch.get("taste") or None
+            if taste is not None and taste not in DIAL_IN_TASTES:
+                raise ValueError(f"taste must be one of {', '.join(DIAL_IN_TASTES)}")
+            shot.taste = taste
+            if taste is None:
+                shot.strength = None
+        if "strength" in patch:
+            strength = patch.get("strength") or None
+            if strength is not None and strength not in DIAL_IN_STRENGTHS:
+                raise ValueError(f"strength must be one of {', '.join(DIAL_IN_STRENGTHS)}")
+            shot.strength = strength
+        for key in ("bean_id", "bean_name", "roast_date", "grind"):
+            if key in patch:
+                val = str(patch.get(key) or "").strip()[:48]
+                setattr(shot, key, val or None)
+        if "dose_in_g" in patch:
+            raw = patch.get("dose_in_g")
+            shot.dose_in_g = round(float(raw), 1) if raw not in (None, "") else None
+        self._save_history()
+        return shot.to_summary_dict()
         log.info("Cleared shot history")
 
     def build_bbt_reference_profile(self, min_shots: int = BBT_MIN_REFERENCE_SHOTS) -> BbtReferenceProfile:
@@ -1144,6 +1211,15 @@ class ShotTracker:
             initial_surge_gps=initial_surge,
             curve=curve,
         )
+        if self.recipe_provider is not None:
+            try:
+                recipe = self.recipe_provider() or {}
+            except Exception as exc:
+                log.warning("Could not read the active bean recipe: %s", exc)
+                recipe = {}
+            for key in ("bean_id", "bean_name", "roast_date", "dose_in_g", "grind"):
+                if recipe.get(key) is not None:
+                    setattr(record, key, recipe[key])
         self._history.insert(0, record)
         if len(self._history) > self._max_history:
             self._history = self._history[: self._max_history]

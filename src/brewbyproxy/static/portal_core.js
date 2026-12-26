@@ -509,6 +509,7 @@ function applyStatus(d) {
         if (atBottom) lb.scrollTop = lb.scrollHeight;
       }
     }
+    syncDialInStatus(d);
     _activeBrewLive = !!(d.active_shot || (d.mini && d.mini.timer_running));
     if (d.active_shot && (d.active_shot.state === 'brewing' || d.active_shot.state === 'settling')) {
       renderLiveExtraction(d.active_shot);

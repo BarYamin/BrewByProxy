@@ -499,12 +499,15 @@ function renderSelectedShot() {
     badge.className = 'badge';
     badge.textContent = 'No shots yet';
     hint.textContent = 'Pull an espresso shot (>= 5 g) to record extraction curve, drip-tail, and dial-in hints.';
+    hint.style.display = '';
+    syncCoach(null);
     return;
   }
   selectedShotId = shot.id;
   body.style.display = 'block';
   badge.className = 'badge ' + (shot.dial_in_tag || 'balanced');
-  badge.textContent = shot.dial_in_label || 'Balanced';
+  badge.textContent = flowLabel(shot.dial_in_label);
+  badge.title = shot.dial_in_label || '';
   hint.textContent = shot.dial_in_hint || '';
   const errTxt = (shot.target_dose_g !== null && shot.target_dose_g !== undefined && shot.yield_error_g !== null && shot.yield_error_g !== undefined)
     ? ` · target ${Number(shot.target_dose_g).toFixed(1)}g (${shot.yield_error_g >= 0 ? '+' : ''}${Number(shot.yield_error_g).toFixed(1)}g)`
@@ -525,7 +528,8 @@ function renderSelectedShot() {
   const hist = document.getElementById('shotHist');
   hist.textContent = '';
   const validTags = new Set(['balanced', 'fast', 'slow', 'choked', 'channeling']);
-  cachedShots.forEach(s => {
+  renderHistFilter();
+  dialInVisibleShots().forEach(s => {
     const row = document.createElement('div');
     row.className = 'shot-row' + (s.id === selectedShotId ? ' active' : '');
     const t = fmtShotWhen(s.started_at);
@@ -541,7 +545,9 @@ function renderSelectedShot() {
     wCode.textContent = `${Number(s.final_weight_g).toFixed(1)}g`;
     const tCode = document.createElement('code');
     tCode.textContent = `${Number(s.extraction_time_s).toFixed(1)}s`;
-    line1.append(wCode, ' in ', tCode, ` (1st ${fdTxt})${modeTag}`);
+    const ratioTag = s.ratio ? ` · 1:${Number(s.ratio).toFixed(1)}` : '';
+    const grindTag = s.grind ? ` · grind ${s.grind}` : '';
+    line1.append(wCode, ' in ', tCode, ` (1st ${fdTxt})${ratioTag}${grindTag}${modeTag}`);
     const whenSpan = document.createElement('span');
     whenSpan.className = 'shot-row-when';
     whenSpan.textContent = t;
@@ -550,12 +556,21 @@ function renderSelectedShot() {
     const b = document.createElement('span');
     const safeTag = validTags.has(s.dial_in_tag) ? s.dial_in_tag : 'balanced';
     b.className = `badge ${safeTag}`;
-    b.textContent = s.dial_in_label || 'Balanced';
+    b.textContent = flowLabel(s.dial_in_label);
 
-    row.append(meta, b);
+    if (s.taste) {
+      const tasteDot = document.createElement('span');
+      tasteDot.className = `taste-tag ${s.taste}`;
+      tasteDot.textContent = s.taste;
+      tasteDot.title = `Tasted ${s.taste}${s.strength ? `, ${s.strength}` : ''}`;
+      row.append(meta, tasteDot, b);
+    } else {
+      row.append(meta, b);
+    }
     row.onclick = () => { selectedShotId = s.id; renderSelectedShot(); };
     hist.appendChild(row);
   });
+  syncCoach(shot);
 }
 
 async function fetchShotHistory() {
