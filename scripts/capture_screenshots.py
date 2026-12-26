@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import math
+import socket
 import sys
 from pathlib import Path
 
@@ -235,7 +236,12 @@ async def main() -> None:
         clear_logs=lambda: None,
         get_shots=lambda: shots,
     )
-    srv = WebPortalServer(callbacks=cb, host="127.0.0.1", port=0)
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.bind(("127.0.0.1", 0))
+    free_port = sock.getsockname()[1]
+    sock.close()
+
+    srv = WebPortalServer(callbacks=cb, host="127.0.0.1", port=free_port)
     srv._started_at -= 4321  # shows "up 1h 12m 01s"
     port = await srv.start()
     assert port is not None
@@ -243,9 +249,9 @@ async def main() -> None:
         async with async_playwright() as pw:
             browser = await pw.chromium.launch()
             page = await browser.new_page(viewport={"width": 620, "height": 900}, device_scale_factor=2)
-            await page.goto(f"http://127.0.0.1:{port}/", wait_until="networkidle")
-            await page.wait_for_selector("#shotCurve path", timeout=5000)
-            await page.wait_for_timeout(300)
+            await page.goto(f"http://127.0.0.1:{port}/", wait_until="domcontentloaded")
+            await page.wait_for_selector("#shotCurve path", timeout=10000)
+            await page.wait_for_timeout(400)
 
             for tab_id, filename in (
                 ("live", "portal-live.png"),
