@@ -26,6 +26,8 @@ class BookooBinarySensorDescription(BinarySensorEntityDescription):
 
     is_on_fn: Callable[[dict[str, Any]], bool]
     attrs_fn: Callable[[dict[str, Any]], dict[str, Any]] | None = None
+    # ScaleCapabilities flag the entity needs; unavailable when the active scale lacks it.
+    capability: str | None = None
 
 
 def _bookoo(data: dict[str, Any]) -> dict[str, Any]:
@@ -92,6 +94,7 @@ BINARY_SENSOR_DESCRIPTIONS: tuple[BookooBinarySensorDescription, ...] = (
         translation_key="bookoo_bbw_compatible",
         name="Scale BBW mode ready",
         icon="mdi:check-decagram-outline",
+        capability="modes",
         is_on_fn=lambda d: bool(_bookoo(d).get("connected")) and _bookoo(d).get("bbw_compatible_mode") is True,
         attrs_fn=lambda d: {
             "current_mode": _bookoo(d).get("current_mode"),
@@ -137,6 +140,14 @@ class BrewByProxyBinarySensor(
     @property
     def device_info(self):
         return self.coordinator.device_info
+
+    @property
+    def available(self) -> bool:
+        cap = self.entity_description.capability
+        if cap is None or not super().available:
+            return super().available
+        caps = _bookoo(self.coordinator.data or {}).get("capabilities")
+        return True if not isinstance(caps, dict) else bool(caps.get(cap, True))
 
     @property
     def is_on(self) -> bool | None:

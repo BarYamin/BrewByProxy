@@ -228,6 +228,24 @@ def test_measurement_estimates_flow_and_keeps_battery_when_unknown(tmp_path) -> 
         m = client._measurement_from_frame(felicita_frame(1830 + 20 * i, battery_raw=146), now=1.0 + i / 10)
     assert m.battery_percent == 43 and m.flow_gps == pytest.approx(2.0, abs=0.01)
     assert client._measurement_from_frame(b"\x00\x01garbage", now=2.0) is None
+    assert client._measurement_from_frame(felicita_frame(65, unit=b"oz"), now=2.1) is None  # never oz as g
+
+
+def test_home_assistant_gates_mode_and_firmware_entities_on_capabilities() -> None:
+    from pathlib import Path
+
+    ha = Path(__file__).resolve().parents[1] / "custom_components" / "brewbyproxy"
+    binary = (ha / "binary_sensor.py").read_text(encoding="utf-8")
+    sensor = (ha / "sensor.py").read_text(encoding="utf-8")
+    bbw = binary[binary.index('key="bookoo_bbw_compatible"'):]
+    assert 'capability="modes"' in bbw[: bbw.index("),")]
+    for key, cap in (("scale_mode", "modes"), ("scale_firmware", "firmware_check")):
+        block = sensor[sensor.index(f'key="{key}"'):]
+        assert f'capability="{cap}"' in block[: block.index("),")]
+    for src in (binary, sensor):
+        assert "def available(self) -> bool:" in src and 'get("capabilities")' in src
+    for cap in ("modes", "firmware_check"):
+        assert FELICITA_CAPABILITIES.to_dict()[cap] is False
 
 
 # ---- connect cycle ----------------------------------------------------------------------------

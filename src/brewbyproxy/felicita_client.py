@@ -112,9 +112,12 @@ class FelicitaBleClient(BaseScaleClient):
         reading = felicita.parse_frame(raw)
         if reading is None:
             return None
-        if reading.unit and "g" not in reading.unit and reading.unit != self._warned_unit:
-            self._warned_unit = reading.unit
-            log.warning("Felicita reports unit %r: switch the scale to grams for Brew-by-Weight", reading.unit)
+        if reading.unit is not None and reading.unit != "g":
+            # oz values must never reach Brew-by-Weight as grams: drop the frame (weight goes stale).
+            if reading.unit != self._warned_unit:
+                self._warned_unit = reading.unit
+                log.warning("Felicita reports unit %r: ignoring weight until the scale is switched to grams", reading.unit)
+            return None
         battery = reading.battery_percent
         return ScaleMeasurement(
             grams=reading.grams,

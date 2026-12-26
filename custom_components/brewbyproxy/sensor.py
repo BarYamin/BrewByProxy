@@ -27,6 +27,8 @@ class BookooSensorDescription(SensorEntityDescription):
 
     value_fn: Callable[[dict[str, Any]], Any]
     attrs_fn: Callable[[dict[str, Any]], dict[str, Any]] | None = None
+    # ScaleCapabilities flag the entity needs; unavailable when the active scale lacks it.
+    capability: str | None = None
 
 
 def _bookoo(data: dict[str, Any]) -> dict[str, Any]:
@@ -313,6 +315,7 @@ SENSOR_DESCRIPTIONS: tuple[BookooSensorDescription, ...] = (
         translation_key="scale_mode",
         name="Scale mode",
         icon="mdi:tune-variant",
+        capability="modes",
         value_fn=_scale_mode_value,
         attrs_fn=_scale_mode_attrs,
     ),
@@ -321,6 +324,7 @@ SENSOR_DESCRIPTIONS: tuple[BookooSensorDescription, ...] = (
         translation_key="scale_firmware",
         name="Scale firmware",
         icon="mdi:chip",
+        capability="firmware_check",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=_scale_firmware_value,
         attrs_fn=_scale_firmware_attrs,
@@ -360,6 +364,14 @@ class BrewByProxySensor(CoordinatorEntity[BrewByProxyCoordinator], SensorEntity)
     @property
     def device_info(self):
         return self.coordinator.device_info
+
+    @property
+    def available(self) -> bool:
+        cap = self.entity_description.capability
+        if cap is None or not super().available:
+            return super().available
+        caps = _bookoo(self.coordinator.data or {}).get("capabilities")
+        return True if not isinstance(caps, dict) else bool(caps.get(cap, True))
 
     @property
     def native_value(self) -> Any:
