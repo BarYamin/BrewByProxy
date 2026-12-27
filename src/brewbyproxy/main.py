@@ -23,6 +23,7 @@ from .ota_updater import DEFAULT_CHANNEL, DEFAULT_GITHUB_REPO, OtaUpdater, norma
 from .portal_auth import PortalAuthManager
 from .scale_fw_checker import ScaleFirmwareChecker
 from .shot_tracker import ShotTracker
+from .shot_webhook import ShotWebhook, redacted, validate_url
 from .state_machine import BridgeSession
 from .web_server import LogRingBuffer, PortalCallbacks, WebPortalServer
 
@@ -61,6 +62,7 @@ async def run_daemon(
     update_channel: str,
     log_buffer: LogRingBuffer,
     scale_type_setting: str = "auto",
+    shot_webhook_url: str | None = None,
 ) -> None:
     started_at = time.monotonic()
     saved = _load_state(state_file)
@@ -113,6 +115,10 @@ async def run_daemon(
     effective_bbt_enabled = bool(saved.get("brew_by_time_enabled", False))
 
     shot_tracker = ShotTracker(shots_file=state_file.parent / "shots.json")
+    if shot_webhook_url:
+        webhook = ShotWebhook(shot_webhook_url)
+        shot_tracker.on_shot_recorded = webhook.notify
+        log.info("Shot webhook enabled (%s)", redacted(webhook.url))
     session = BridgeSession(shot_tracker=shot_tracker)
     session.keepalive_when_off = effective_keepalive
     session.ble_debug = effective_ble_debug
@@ -675,12 +681,22 @@ def cli() -> None:
         help="GitHub Releases OTA channel: stable (default) or beta (includes prereleases)",
     )
     parser.add_argument(
+        "--shot-webhook-url",
+        default=os.environ.get("SHOT_WEBHOOK_URL") or None,
+        help="POST each finished shot as JSON to this http(s) URL (default: off)",
+    )
+    parser.add_argument(
         "--verbose",
         action="store_true",
         default=os.environ.get("LOG_LEVEL", "INFO").upper() == "DEBUG",
         help="Enable debug logging",
     )
     args = parser.parse_args()
+    if args.shot_webhook_url:
+        try:
+            validate_url(args.shot_webhook_url)
+        except ValueError as exc:
+            parser.error(str(exc))
 
     log_buffer = LogRingBuffer(capacity=400)
     logging.basicConfig(
@@ -702,6 +718,7 @@ def cli() -> None:
             update_channel=args.update_channel,
             log_buffer=log_buffer,
             scale_type_setting=args.scale_type,
+            shot_webhook_url=args.shot_webhook_url,
         )
     )
 

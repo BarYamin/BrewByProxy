@@ -289,6 +289,7 @@ Edit and restart with `sudo systemctl restart brewbyproxy`:
 | `KEEPALIVE_WHEN_OFF` | `true` | `true` = 0.00 g keepalive; `false` = Smart Standby |
 | `GITHUB_REPO` | `BarYamin/BrewByProxy` | GitHub repo checked for 1-click Releases OTA updates |
 | `UPDATE_CHANNEL` | `stable` | OTA release channel: `stable` (recommended) or `beta` (includes experimental prereleases) |
+| `SHOT_WEBHOOK_URL` | *(empty)* | Optional `http(s)://` URL that receives each finished shot as a JSON `POST` (`{"event": "shot_completed", "shot": {…}}`, same shot object as `/api/shots`); off when empty |
 | `BLE_DEBUG` | `false` | Log raw BLE RX/TX & `0x26` hex frames |
 | `LOG_LEVEL` | `INFO` | Set `DEBUG` for detailed diagnostics |
 
