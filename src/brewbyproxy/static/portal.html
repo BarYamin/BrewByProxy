@@ -371,6 +371,10 @@
         </div>
       </div>
       <div class="sub" id="ghUpdateStatus" style="margin-bottom:8px">Checks public GitHub Releases automatically every 15 min</div>
+      <details class="ota-notes" id="ghNotesWrap" style="display:none" open>
+        <summary id="ghNotesSummary">What's new</summary>
+        <div class="ota-notes-body" id="ghNotesBody"></div>
+      </details>
       <div class="actions" style="margin-top:0">
         <button id="ghCheckBtn" onclick="checkGithub()">Check Latest</button>
         <button class="primary" id="ghPullBtn" onclick="pullGithub()" disabled>Pull &amp; Install</button>

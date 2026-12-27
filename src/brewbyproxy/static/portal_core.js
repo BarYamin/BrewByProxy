@@ -168,6 +168,7 @@ let firstDropDirty = false;
 let pairingActive = false;
 let releaseActive = false;
 let lastLogText = '';
+let lastOtaNotesKey = '';
 let bridgeVersion = null;
 let uptimeAnchorMs = null;
 let ghBusy = '';
@@ -466,6 +467,72 @@ function isBrewProgressVisible(d) {
   const mini = (d && d.mini) || {};
   if (!mini.smart_flush_filter) return !!mini.timer_running;
   return !!mini.brew_by_time_active;
+}
+
+function appendSafeInlineMarkdown(parent, text) {
+  const src = String(text || '');
+  const re = /\*\*([^*]+)\*\*|`([^`]+)`/g;
+  let last = 0;
+  let m;
+  while ((m = re.exec(src)) !== null) {
+    if (m.index > last) parent.appendChild(document.createTextNode(src.slice(last, m.index)));
+    if (m[1] !== undefined) {
+      const strong = document.createElement('strong');
+      strong.textContent = m[1];
+      parent.appendChild(strong);
+    } else if (m[2] !== undefined) {
+      const code = document.createElement('code');
+      code.textContent = m[2];
+      parent.appendChild(code);
+    }
+    last = re.lastIndex;
+  }
+  if (last < src.length) parent.appendChild(document.createTextNode(src.slice(last)));
+}
+
+function renderOtaReleaseNotes(container, notesText, releaseUrl) {
+  container.textContent = '';
+  const lines = String(notesText || '').replace(/\r\n/g, '\n').split('\n');
+  let list = null;
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) { list = null; continue; }
+    const hdrMatch = line.match(/^#{1,4}\s+(.+)$/);
+    if (hdrMatch) {
+      list = null;
+      const hdr = document.createElement('div');
+      hdr.className = 'ota-notes-hdr';
+      hdr.textContent = hdrMatch[1].trim();
+      container.appendChild(hdr);
+      continue;
+    }
+    const bulletMatch = line.match(/^[-*]\s+(.+)$/);
+    if (bulletMatch) {
+      if (!list) {
+        list = document.createElement('ul');
+        list.className = 'ota-notes-list';
+        container.appendChild(list);
+      }
+      const li = document.createElement('li');
+      appendSafeInlineMarkdown(li, bulletMatch[1]);
+      list.appendChild(li);
+      continue;
+    }
+    list = null;
+    const p = document.createElement('div');
+    p.style.margin = '4px 0';
+    appendSafeInlineMarkdown(p, line);
+    container.appendChild(p);
+  }
+  if (typeof releaseUrl === 'string' && releaseUrl.startsWith('https://github.com/')) {
+    const a = document.createElement('a');
+    a.className = 'ota-notes-link';
+    a.href = releaseUrl;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.textContent = 'View full release on GitHub ↗';
+    container.appendChild(a);
+  }
 }
 
 function applyStatus(d) {
@@ -783,6 +850,26 @@ function applyStatus(d) {
       pullBtn.textContent = ghBusy === 'pull'
         ? 'Installing...'
         : (updAvail && latestVer ? `Pull & Install v${latestVer}` : 'Pull & Install');
+
+      const notesWrap = document.getElementById('ghNotesWrap');
+      const notesSummary = document.getElementById('ghNotesSummary');
+      const notesBody = document.getElementById('ghNotesBody');
+      const relNotes = (d.ota.release && d.ota.release.release_notes) ? String(d.ota.release.release_notes) : '';
+      const relUrl = (d.ota.release && d.ota.release.html_url) ? String(d.ota.release.html_url) : '';
+      if (notesWrap && notesBody) {
+        if (updAvail && relNotes) {
+          const notesKey = `${latestVer || ''}|${relNotes}|${relUrl}`;
+          notesWrap.style.display = 'block';
+          if (notesSummary) notesSummary.textContent = latestVer ? `What's new in v${latestVer}` : "What's new";
+          if (notesKey !== lastOtaNotesKey) {
+            lastOtaNotesKey = notesKey;
+            renderOtaReleaseNotes(notesBody, relNotes, relUrl);
+          }
+        } else {
+          notesWrap.style.display = 'none';
+          lastOtaNotesKey = '';
+        }
+      }
     }
 
     if (Array.isArray(d.logs)) {

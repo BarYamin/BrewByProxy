@@ -1344,3 +1344,60 @@ console.log(JSON.stringify({{ rFresh, rUpg1, rUpg1Reload, rUpg2, rUpg3, rUpg4 }}
     assert out["rUpg2"] == []
     assert out["rUpg3"] == ["future_toggle"]
     assert out["rUpg4"] == []
+
+
+def test_ota_release_notes_portal_rendering_and_xss_safety() -> None:
+    import json
+    import shutil
+    import subprocess
+    from brewbyproxy import web_server as ws
+
+    assert 'id="ghNotesWrap"' in ws.PORTAL_HTML
+    assert 'id="ghNotesBody"' in ws.PORTAL_HTML
+    assert "renderOtaReleaseNotes(" in ws.PORTAL_HTML
+
+    k1 = ws.WebPortalServer._event_change_key({"ota": {"latest_version": "2.0.2", "update_available": True, "release": {"release_notes": None}}})
+    k2 = ws.WebPortalServer._event_change_key({"ota": {"latest_version": "2.0.2", "update_available": True, "release": {"release_notes": "### Fixed\n- Bug"}}})
+    assert k1 != k2
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node not installed")
+    core = (ws._STATIC_DIR / "portal_core.js").read_text(encoding="utf-8")
+    snippet = core[core.index("function appendSafeInlineMarkdown"):core.index("function applyStatus(d)")]
+    script = f"""
+const document = {{
+  createElement(tag) {{
+    const el = {{ tag, className: '', style: {{}}, children: [], attrs: {{}},
+      appendChild(c) {{ this.children.push(c); return c; }},
+      set textContent(v) {{ this.children = v ? [{{ text: String(v) }}] : []; }},
+    }};
+    return el;
+  }},
+  createTextNode(t) {{ return {{ text: String(t) }}; }},
+}};
+{snippet}
+const root = document.createElement('div');
+renderOtaReleaseNotes(
+  root,
+  '### Added\\n- **Smart Flush**: uses `cup_present` and <script>alert(1)</script>\\n### Fixed\\n- Stuck view',
+  'https://github.com/BarYamin/BrewByProxy/releases/tag/v2.0.2'
+);
+const evil = document.createElement('div');
+renderOtaReleaseNotes(evil, '- Safe item', 'javascript:alert(1)');
+console.log(JSON.stringify({{ root, evil }}));
+"""
+    proc = subprocess.run([node, "-e", script], text=True, capture_output=True)
+    assert proc.returncode == 0, proc.stderr
+    out = json.loads(proc.stdout)
+    tags = [c["tag"] for c in out["root"]["children"]]
+    assert tags == ["div", "ul", "div", "ul", "a"]
+    assert out["root"]["children"][-1]["href"] == "https://github.com/BarYamin/BrewByProxy/releases/tag/v2.0.2"
+    # No <script> element created; malicious tag stays literal text node
+    li_children = out["root"]["children"][1]["children"][0]["children"]
+    assert any(c.get("tag") == "strong" for c in li_children)
+    assert any(c.get("tag") == "code" for c in li_children)
+    assert any("<script>alert(1)</script>" in c.get("text", "") for c in li_children)
+    assert all(c.get("tag") != "script" for c in li_children)
+    # Non-GitHub link rejected
+    assert all(c.get("tag") != "a" for c in out["evil"]["children"])

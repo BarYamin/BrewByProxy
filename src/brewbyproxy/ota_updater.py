@@ -30,6 +30,7 @@ VALID_CHANNELS = ("stable", "beta")
 DEFAULT_CHANNEL = "stable"
 MAX_DEB_BYTES = 10 * 1024 * 1024
 MAX_SUMS_BYTES = 65_536
+MAX_RELEASE_NOTES_CHARS = 3000
 OTA_STAGING_SUBDIR = "ota"
 SHA256SUMS_NAME = "SHA256SUMS.txt"
 DEFAULT_POLL_INTERVAL_SEC = 900.0
@@ -99,6 +100,40 @@ def is_newer_version(candidate: Optional[str], current: str = __version__) -> bo
     return parse_version_key(candidate) > parse_version_key(current)
 
 
+def extract_portal_release_notes(raw_body: Optional[str], max_chars: int = MAX_RELEASE_NOTES_CHARS) -> Optional[str]:
+    """Trims GitHub Release boilerplate so the Web Portal shows concise changelog entries."""
+    if not raw_body:
+        return None
+    lines = str(raw_body).replace("\r\n", "\n").replace("\r", "\n").splitlines()
+    kept: list[str] = []
+    for line in lines:
+        stripped = line.strip()
+        if re.match(r"^#{2,3}\s+Install\s*/\s*Upgrade\b", stripped, re.IGNORECASE):
+            break
+        if stripped.startswith("**Full Changelog:**"):
+            break
+        if not kept and stripped.startswith(">") and "beta" in stripped.lower() and "release" in stripped.lower():
+            continue
+        kept.append(line.rstrip())
+    text = "\n".join(kept).strip()
+    if not text:
+        return None
+    if len(text) > max_chars:
+        text = text[: max_chars - 1].rstrip() + "…"
+    return text
+
+
+def _sanitize_github_release_url(url: Optional[str]) -> Optional[str]:
+    if not url:
+        return None
+    parsed = urllib.parse.urlparse(str(url).strip())
+    if parsed.scheme != "https" or parsed.netloc.lower() != "github.com":
+        return None
+    if "/releases/tag/" not in parsed.path:
+        return None
+    return str(url).strip()
+
+
 @dataclass(frozen=True)
 class GithubReleaseInfo:
     release_id: int
@@ -113,6 +148,8 @@ class GithubReleaseInfo:
     update_available: bool = False
     current_version: str = __version__
     channel: str = DEFAULT_CHANNEL
+    release_notes: Optional[str] = None
+    html_url: Optional[str] = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -126,6 +163,8 @@ class GithubReleaseInfo:
             "update_available": self.update_available,
             "current_version": self.current_version,
             "channel": self.channel,
+            "release_notes": self.release_notes,
+            "html_url": self.html_url,
         }
 
 
@@ -526,6 +565,8 @@ class OtaUpdater:
             update_available=can_install,
             current_version=current_version,
             channel=channel,
+            release_notes=extract_portal_release_notes(body.get("body")),
+            html_url=_sanitize_github_release_url(body.get("html_url")),
         )
 
     @classmethod

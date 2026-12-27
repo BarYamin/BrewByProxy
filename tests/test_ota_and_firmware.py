@@ -859,3 +859,55 @@ def test_install_deb_sh_resolves_release_urls_from_piped_json() -> None:
         assert len(lines) == 2
         assert lines[0].endswith(f"/{expected_deb}")
         assert lines[1].endswith("/SHA256SUMS.txt")
+
+
+def test_ota_extracts_portal_release_notes_and_sanitizes_html_url() -> None:
+    from brewbyproxy.ota_updater import OtaUpdater, extract_portal_release_notes
+
+    raw_body = (
+        "> **Beta (Experimental) Release:** Available automatically on Pis set to Beta.\n\n"
+        "### Added\n"
+        "- **Smart Flush Filter:** Optional flush filter in Labs.\n\n"
+        "### Fixed\n"
+        "- Fixed stuck `Live · Brewing` card.\n\n"
+        "### Install / Upgrade\n"
+        "- Existing Pi: click Pull & Install.\n\n"
+        "**Full Changelog:** https://github.com/BarYamin/BrewByProxy/compare/v2.0.1...v2.0.2-beta.4\n"
+    )
+    cleaned = extract_portal_release_notes(raw_body)
+    assert cleaned is not None
+    assert "Beta (Experimental) Release" not in cleaned
+    assert "### Added" in cleaned
+    assert "**Smart Flush Filter:**" in cleaned
+    assert "### Fixed" in cleaned
+    assert "Install / Upgrade" not in cleaned
+    assert "Full Changelog" not in cleaned
+
+    entry = {
+        "id": 1001,
+        "tag_name": "v2.0.2-beta.4",
+        "draft": False,
+        "prerelease": True,
+        "published_at": "2026-12-27T11:00:00Z",
+        "html_url": "https://github.com/BarYamin/BrewByProxy/releases/tag/v2.0.2-beta.4",
+        "body": raw_body,
+        "assets": [
+            {
+                "id": 2001,
+                "name": "brewbyproxy_2.0.2-beta.4_all.deb",
+                "size": 100_000,
+                "browser_download_url": "https://github.com/BarYamin/BrewByProxy/releases/download/v2.0.2-beta.4/brewbyproxy_2.0.2-beta.4_all.deb",
+            },
+        ],
+    }
+    parsed = OtaUpdater._parse_release_entry(entry, channel="beta", current_version="2.0.1")
+    assert parsed is not None
+    assert parsed.release_notes == cleaned
+    assert parsed.html_url == entry["html_url"]
+    assert parsed.to_dict()["release_notes"] == cleaned
+
+    # Non-GitHub html_url is dropped (fail-closed)
+    bad_entry = {**entry, "html_url": "javascript:alert(1)"}
+    parsed_bad = OtaUpdater._parse_release_entry(bad_entry, channel="beta", current_version="2.0.1")
+    assert parsed_bad is not None
+    assert parsed_bad.html_url is None

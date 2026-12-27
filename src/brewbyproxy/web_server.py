@@ -945,6 +945,7 @@ class WebPortalServer:
             ota.get("channel"),
             ota.get("latest_version"),
             bool(ota.get("update_available")),
+            bool((ota.get("release") or {}).get("release_notes")),
             active_shot.get("state"),
             active_shot.get("elapsed_s"),
             active_shot.get("cup_present"),
