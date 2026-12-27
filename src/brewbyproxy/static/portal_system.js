@@ -349,7 +349,7 @@ function schedulePollLoop() {
   const isSysTab = document.getElementById('tab-system')?.classList.contains('active');
   const delayMs = _sseConnected
     ? (isSysTab ? 2500 : 8000)
-    : ((_bookooConnected || _activeBrewLive) ? 150 : 1000);
+    : ((_scaleConnected || _activeBrewLive) ? 150 : 1000);
   setTimeout(async () => {
     if (!_sseConnected || document.getElementById('tab-system')?.classList.contains('active')) {
       await poll();

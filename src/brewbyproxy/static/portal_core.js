@@ -33,10 +33,12 @@ const VALID_TABS = ['live', 'scale', 'brew', 'labs', 'system'];
 const NEW_FEATURES = [
   { id: 'smart_flush_filter', tab: 'labs', el: 'smartFlushFilterRow' },
 ];
-const SEEN_FEATURES_KEY = 'bk_seen_features';
-const SEEN_VERSION_KEY = 'bk_seen_version';
-const SESS_NEW_FEATURES_KEY = 'bk_session_new_features';
-const SESS_VISITED_TABS_KEY = 'bk_session_visited_tabs';
+const SEEN_FEATURES_KEY = 'bbp_seen_features';
+const LEGACY_SEEN_FEATURES_KEY = 'bk_seen_features';
+const SEEN_VERSION_KEY = 'bbp_seen_version';
+const LEGACY_SEEN_VERSION_KEY = 'bk_seen_version';
+const SESS_NEW_FEATURES_KEY = 'bbp_session_new_features';
+const SESS_VISITED_TABS_KEY = 'bbp_session_visited_tabs';
 let _activeTab = 'live';
 let _sessionNewFeatureIds = [];
 let _sessionVisitedTabs = new Set();
@@ -55,9 +57,11 @@ function _readJsonArray(store, key) {
 function resolveSessionNewFeatures(features, localStore, sessStore, version, isExistingInstall) {
   const allIds = features.map(f => f.id);
   const existingSess = _readJsonArray(sessStore, SESS_NEW_FEATURES_KEY);
-  const seen = _readJsonArray(localStore, SEEN_FEATURES_KEY);
+  const seen = _readJsonArray(localStore, SEEN_FEATURES_KEY) || _readJsonArray(localStore, LEGACY_SEEN_FEATURES_KEY);
   let prevVer = null;
-  try { prevVer = localStore && localStore.getItem(SEEN_VERSION_KEY); } catch (_) {}
+  try {
+    prevVer = (localStore && (localStore.getItem(SEEN_VERSION_KEY) || localStore.getItem(LEGACY_SEEN_VERSION_KEY))) || null;
+  } catch (_) {}
 
   // Brand-new setup with no prior browser state and no paired scale: seed silently without NEW badges.
   if (seen === null && !prevVer && !isExistingInstall) {
@@ -150,7 +154,7 @@ function switchTab(tabId) {
   document.querySelectorAll('.tab-panel').forEach(panel => {
     panel.classList.toggle('active', panel.id === 'tab-' + next);
   });
-  try { sessionStorage.setItem('bk_active_tab', next); } catch (_) {}
+  try { sessionStorage.setItem('bbp_active_tab', next); } catch (_) {}
   if (_sessionNewFeatureIds.length) {
     _sessionVisitedTabs.add(next);
     try { sessionStorage.setItem(SESS_VISITED_TABS_KEY, JSON.stringify(Array.from(_sessionVisitedTabs))); } catch (_) {}
@@ -160,7 +164,7 @@ function switchTab(tabId) {
 (function initTab() {
   const hashTab = (window.location.hash || '').replace('#', '');
   let saved = '';
-  try { saved = sessionStorage.getItem('bk_active_tab') || ''; } catch (_) {}
+  try { saved = sessionStorage.getItem('bbp_active_tab') || sessionStorage.getItem('bk_active_tab') || ''; } catch (_) {}
   switchTab(VALID_TABS.includes(hashTab) ? hashTab : (VALID_TABS.includes(saved) ? saved : 'live'));
 })();
 let nameDirty = false;
@@ -236,7 +240,7 @@ function syncUptime(version, uptimeSec) {
 }
 
 let _activeBrewLive = false;
-let _bookooConnected = false;
+let _scaleConnected = false;
 let _sseConnected = false;
 let _liveRenderMode = false;
 let _scaleType = 'bookoo';
@@ -539,24 +543,23 @@ function renderOtaReleaseNotes(container, notesText, releaseUrl) {
 function applyStatus(d) {
   try {
     const sc = d.scale || d.bookoo || {};
-    if (!d.bookoo) d.bookoo = sc;
     syncUptime(d.version, d.uptime_s);
     syncNewFeatures(d);
     syncAuthUi(!!(d.auth && d.auth.enabled));
     syncScaleDriverUi(sc);
 
     const wEl = document.getElementById('weight');
-    if (d.bookoo.connected && d.bookoo.fresh) {
-      wEl.textContent = `${d.bookoo.grams.toFixed(2)} g`;
+    if (sc.connected && sc.fresh) {
+      wEl.textContent = `${sc.grams.toFixed(2)} g`;
       wEl.classList.remove('stale');
     } else {
       wEl.textContent = '--.- g';
       wEl.classList.add('stale');
     }
     document.getElementById('timer').textContent = fmtTimer(d.mini.timer_s || 0);
-    document.getElementById('flow').textContent = `${(d.bookoo.flow_gps || 0).toFixed(2)} g/s`;
-    document.getElementById('batt').textContent = d.bookoo.connected ? `${d.bookoo.battery}%` : '--%';
-    document.getElementById('tareBtn').disabled = !d.bookoo.connected;
+    document.getElementById('flow').textContent = `${(sc.flow_gps || 0).toFixed(2)} g/s`;
+    document.getElementById('batt').textContent = sc.connected ? `${sc.battery}%` : '--%';
+    document.getElementById('tareBtn').disabled = !sc.connected;
 
     // Live target-dose progress bar (shown only during active brewing / settling)
     const doseWrap = document.getElementById('doseBarWrap');
@@ -566,7 +569,7 @@ function applyStatus(d) {
       const tgt = Number(targetDose);
       const curG = (d.active_shot && typeof d.active_shot.current_weight_g === 'number')
         ? Math.max(0, d.active_shot.current_weight_g)
-        : (d.bookoo.connected && d.bookoo.fresh ? Math.max(0, Number(d.bookoo.grams) || 0) : 0);
+        : (sc.connected && sc.fresh ? Math.max(0, Number(sc.grams) || 0) : 0);
       const pct = Math.max(0, Math.min(100, (curG / tgt) * 100));
       doseWrap.style.display = 'block';
       document.getElementById('doseBarLbl').textContent = d.mini.brew_by_time_enabled
@@ -580,53 +583,53 @@ function applyStatus(d) {
       doseWrap.style.display = 'none';
     }
 
-    const bkConn = !!d.bookoo.connected;
-    _bookooConnected = bkConn;
-    const relRem = d.bookoo.released_remaining_s || 0;
+    const scaleConn = !!sc.connected;
+    _scaleConnected = scaleConn;
+    const relRem = sc.released_remaining_s || 0;
     releaseActive = relRem > 0;
-    document.getElementById('smoothCheck').disabled = !bkConn;
-    if (bkConn && d.bookoo.flow_smoothing !== null && d.bookoo.flow_smoothing !== undefined) {
-      document.getElementById('smoothCheck').checked = !!d.bookoo.flow_smoothing;
+    document.getElementById('smoothCheck').disabled = !scaleConn;
+    if (scaleConn && sc.flow_smoothing !== null && sc.flow_smoothing !== undefined) {
+      document.getElementById('smoothCheck').checked = !!sc.flow_smoothing;
     }
     const beepSel = document.getElementById('beepSelect');
-    beepSel.disabled = !bkConn;
-    if (bkConn && d.bookoo.buzzer_level !== null && d.bookoo.buzzer_level !== undefined && document.activeElement !== beepSel) {
-      beepSel.value = String(d.bookoo.buzzer_level);
+    beepSel.disabled = !scaleConn;
+    if (scaleConn && sc.buzzer_level !== null && sc.buzzer_level !== undefined && document.activeElement !== beepSel) {
+      beepSel.value = String(sc.buzzer_level);
     }
-    standbyInput.disabled = !bkConn;
-    document.getElementById('standbyBtn').disabled = !bkConn;
-    if (bkConn && d.bookoo.standby_minutes !== null && d.bookoo.standby_minutes !== undefined && !standbyDirty && document.activeElement !== standbyInput) {
-      standbyInput.value = String(d.bookoo.standby_minutes);
+    standbyInput.disabled = !scaleConn;
+    document.getElementById('standbyBtn').disabled = !scaleConn;
+    if (scaleConn && sc.standby_minutes !== null && sc.standby_minutes !== undefined && !standbyDirty && document.activeElement !== standbyInput) {
+      standbyInput.value = String(sc.standby_minutes);
     }
-    document.getElementById('tareStartBtn').disabled = !bkConn;
-    document.getElementById('shutdownBtn').disabled = !bkConn;
+    document.getElementById('tareStartBtn').disabled = !scaleConn;
+    document.getElementById('shutdownBtn').disabled = !scaleConn;
     const relBtn = document.getElementById('releaseBtn');
     relBtn.textContent = releaseActive
       ? `Resume Auto-Reconnect (${fmtCountdown(relRem)})`
       : `Release ${_scaleBrand} (5 min)`;
     relBtn.className = releaseActive ? 'primary' : '';
 
-    const bkDot = document.getElementById('bkDot');
-    bkDot.className = 'dot ' + (d.bookoo.connected && d.bookoo.fresh ? 'ok' : ((d.bookoo.bound_mac && !releaseActive) ? 'wait' : ''));
-    document.getElementById('forgetBtn').disabled = !d.bookoo.bound_mac;
-    document.getElementById('bkTitle').textContent = d.bookoo.bound_name ? `${_scaleBrand} · ${d.bookoo.bound_name}` : `${_scaleBrand} Scale`;
-    const bkMeta = [];
-    if (d.bookoo.model) bkMeta.push(d.bookoo.model === 'ultra' ? 'Ultra' : 'Mini');
-    if (d.bookoo.firmware_version) bkMeta.push(`v${d.bookoo.firmware_version}`);
-    if (d.bookoo.current_mode_label) bkMeta.push(d.bookoo.current_mode_label);
-    if (d.bookoo.serial_number) bkMeta.push(d.bookoo.serial_number);
-    const bkMetaStr = bkMeta.length ? ` · ${bkMeta.join(' · ')}` : '';
+    const scaleDot = document.getElementById('bkDot');
+    scaleDot.className = 'dot ' + (sc.connected && sc.fresh ? 'ok' : ((sc.bound_mac && !releaseActive) ? 'wait' : ''));
+    document.getElementById('forgetBtn').disabled = !sc.bound_mac;
+    document.getElementById('bkTitle').textContent = sc.bound_name ? `${_scaleBrand} · ${sc.bound_name}` : `${_scaleBrand} Scale`;
+    const scaleMeta = [];
+    if (sc.model) scaleMeta.push(sc.model === 'ultra' ? 'Ultra' : 'Mini');
+    if (sc.firmware_version) scaleMeta.push(`v${sc.firmware_version}`);
+    if (sc.current_mode_label) scaleMeta.push(sc.current_mode_label);
+    if (sc.serial_number) scaleMeta.push(sc.serial_number);
+    const scaleMetaStr = scaleMeta.length ? ` · ${scaleMeta.join(' · ')}` : '';
     document.getElementById('bkSub').textContent = releaseActive
       ? `Released for official ${_scaleBrand} app (${fmtCountdown(relRem)} left)`
-      : (d.bookoo.connected
-        ? `Connected (${d.bookoo.battery}%)${bkMetaStr} · ${d.bookoo.bound_mac || ''}`
-        : (d.bookoo.bound_mac ? `Waiting for ${d.bookoo.bound_mac}...` : 'No scale paired — click Scan Scales to choose one'));
+      : (sc.connected
+        ? `Connected (${sc.battery}%)${scaleMetaStr} · ${sc.bound_mac || ''}`
+        : (sc.bound_mac ? `Waiting for ${sc.bound_mac}...` : 'No scale paired — click Scan Scales to choose one'));
     const pairShortcut = document.getElementById('pairShortcut');
-    if (pairShortcut) pairShortcut.style.display = d.bookoo.bound_mac ? 'none' : 'inline-block';
-    const scaleFw = d.bookoo.firmware_update || null;
+    if (pairShortcut) pairShortcut.style.display = sc.bound_mac ? 'none' : 'inline-block';
+    const scaleFw = sc.firmware_update || null;
     const scaleFwAvail = !!(scaleFw && scaleFw.update_available);
     const scaleTabDot = document.getElementById('scaleTabDot');
-    if (scaleTabDot) scaleTabDot.classList.toggle('show', releaseActive || scaleFwAvail || d.bookoo.bbw_compatible_mode === false);
+    if (scaleTabDot) scaleTabDot.classList.toggle('show', releaseActive || scaleFwAvail || sc.bbw_compatible_mode === false);
     const scaleFwSec = document.getElementById('scaleFwSection');
     if (scaleFwSec && hasScaleCap('firmware_check') && scaleFw && (scaleFw.installed_version || scaleFw.latest_version)) {
       scaleFwSec.style.display = 'block';
@@ -678,54 +681,54 @@ function applyStatus(d) {
     } else if (scaleFwSec) {
       scaleFwSec.style.display = 'none';
     }
-    document.getElementById('autoCompatibleModeCheck').checked = d.bookoo.auto_compatible_mode !== false;
-    document.getElementById('tapGesturesCheck').checked = d.bookoo.tap_gestures_enabled !== false;
-    document.getElementById('autoTareOnCupCheck').checked = d.bookoo.auto_tare_on_cup !== false;
+    document.getElementById('autoCompatibleModeCheck').checked = sc.auto_compatible_mode !== false;
+    document.getElementById('tapGesturesCheck').checked = sc.tap_gestures_enabled !== false;
+    document.getElementById('autoTareOnCupCheck').checked = sc.auto_tare_on_cup !== false;
     const fsRow = document.getElementById('fastStartupRow');
-    const hasFastStartup = hasScaleCap('fast_startup') && bkConn && (
-      d.bookoo.fast_startup !== null && d.bookoo.fast_startup !== undefined
-      || (d.bookoo.model === 'mini' && (d.bookoo.firmware_raw || 0) >= 151)
+    const hasFastStartup = hasScaleCap('fast_startup') && scaleConn && (
+      sc.fast_startup !== null && sc.fast_startup !== undefined
+      || (sc.model === 'mini' && (sc.firmware_raw || 0) >= 151)
     );
     if (fsRow) {
       fsRow.style.display = hasFastStartup ? 'flex' : 'none';
       const fsSel = document.getElementById('fastStartupSel');
-      if (hasFastStartup && fsSel && d.bookoo.fast_startup !== null && d.bookoo.fast_startup !== undefined && document.activeElement !== fsSel) {
-        fsSel.value = d.bookoo.fast_startup ? '1' : '0';
+      if (hasFastStartup && fsSel && sc.fast_startup !== null && sc.fast_startup !== undefined && document.activeElement !== fsSel) {
+        fsSel.value = sc.fast_startup ? '1' : '0';
       }
     }
     const tgChk = document.getElementById('touchGuardCheck');
     const tgHint = document.getElementById('touchGuardHint');
-    const hasTouchGuard = hasScaleCap('touch_guard') && bkConn && (
-      d.bookoo.touch_guard !== null && d.bookoo.touch_guard !== undefined
-      || (d.bookoo.model === 'mini' && (d.bookoo.firmware_raw || 0) >= 151)
+    const hasTouchGuard = hasScaleCap('touch_guard') && scaleConn && (
+      sc.touch_guard !== null && sc.touch_guard !== undefined
+      || (sc.model === 'mini' && (sc.firmware_raw || 0) >= 151)
     );
     if (tgChk) {
       tgChk.disabled = !hasTouchGuard;
-      if (d.bookoo.touch_guard !== null && d.bookoo.touch_guard !== undefined) {
-        tgChk.checked = !!d.bookoo.touch_guard;
-      } else if (!bkConn) {
+      if (sc.touch_guard !== null && sc.touch_guard !== undefined) {
+        tgChk.checked = !!sc.touch_guard;
+      } else if (!scaleConn) {
         tgChk.checked = false;
       }
       if (tgHint) {
         tgHint.textContent = hasTouchGuard
           ? '(Mini v1.5.1+ · guards accidental short-hold mode switch & power-off)'
-          : (bkConn ? '(requires BOOKOO Mini v1.5.1+)' : '(connect BOOKOO Mini v1.5.1+ to configure)');
+          : (scaleConn ? '(requires BOOKOO Mini v1.5.1+)' : '(connect BOOKOO Mini v1.5.1+ to configure)');
       }
     }
     const bkModeSec = document.getElementById('bkModeSection');
-    const hasMode = bkConn && d.bookoo.current_mode !== null && d.bookoo.current_mode !== undefined;
+    const hasMode = scaleConn && sc.current_mode !== null && sc.current_mode !== undefined;
     bkModeSec.style.display = hasMode ? 'block' : 'none';
     if (hasMode) {
-      const isUltra = d.bookoo.model === 'ultra';
+      const isUltra = sc.model === 'ultra';
       document.getElementById('bkModeOpt2').textContent = isUltra ? 'Ratio' : 'Auto';
       document.getElementById('modeVis2Lbl').textContent = isUltra ? 'Ratio' : 'Auto';
       document.getElementById('modeVis3Wrap').style.display = isUltra ? 'flex' : 'none';
       const badge = document.getElementById('bkModeBadge');
-      badge.textContent = d.bookoo.current_mode_label || `Mode ${d.bookoo.current_mode}`;
-      badge.style.color = d.bookoo.bbw_compatible_mode === false ? 'var(--amber)' : 'var(--green)';
+      badge.textContent = sc.current_mode_label || `Mode ${sc.current_mode}`;
+      badge.style.color = sc.bbw_compatible_mode === false ? 'var(--amber)' : 'var(--green)';
       const mSel = document.getElementById('bkModeSelect');
-      if (document.activeElement !== mSel) mSel.value = String(d.bookoo.current_mode);
-      const mask = d.bookoo.enabled_modes_mask;
+      if (document.activeElement !== mSel) mSel.value = String(sc.current_mode);
+      const mask = sc.enabled_modes_mask;
       if (mask !== null && mask !== undefined) {
         [0, 1, 2, 3].forEach(idx => {
           const el = document.getElementById(`modeVis${idx}`);
@@ -734,10 +737,10 @@ function applyStatus(d) {
       }
     }
     const bkUltraSec = document.getElementById('bkUltraSection');
-    const showUltra = bkConn && d.bookoo.model === 'ultra';
+    const showUltra = scaleConn && sc.model === 'ultra';
     bkUltraSec.style.display = showUltra ? 'block' : 'none';
-    if (showUltra && d.bookoo.ultra) {
-      const u = d.bookoo.ultra;
+    if (showUltra && sc.ultra) {
+      const u = sc.ultra;
       const wl = document.getElementById('ultraWeightLimitSel');
       if (u.weight_limit_code && document.activeElement !== wl) wl.value = String(u.weight_limit_code);
       const bc = document.getElementById('ultraBodyColorSel');
