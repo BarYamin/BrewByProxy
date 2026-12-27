@@ -350,7 +350,7 @@ def test_hci_monitor_parsing_and_diagnostics() -> None:
     evt = mon.feed_packet(disc_pkt)
     assert evt is not None
     assert evt.mac == "AA:BB:CC:11:22:33"
-    assert evt.peer_label == "BOOKOO"
+    assert evt.peer_label == "Scale"
     mon.scale_label = "Felicita"
     assert mon._peer_label("aa:bb:cc:11:22:33", "central") == "Felicita"
     assert evt.role == "central"

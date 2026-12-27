@@ -174,7 +174,7 @@ class FelicitaBleClient(BaseScaleClient):
                 self._reconnect_attempt_num = 0
                 self._scan_pause_logged_until = 0.0
             self._reset_link_state()
-            self._session.mark_bookoo_disconnected()
+            self._session.mark_scale_disconnected()
             if self.on_live_update is not None:
                 self.on_live_update()
             disconnected.set()

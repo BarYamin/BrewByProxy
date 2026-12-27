@@ -13,6 +13,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 - **Live / Last Shot card layout (`portal.html`):** Moved the extraction graph (`shotCurve` + zoom controls & legend) above the 2×2 shot stats grid so the live curve is immediately visible without scrolling.
+- **Scale-agnostic API, auth & branding cleanup (100% backwards-compatible):**
+  - Added canonical top-level `"scale"` JSON object in `/api/status` & `/api/events` (retaining `"bookoo"` as a backwards-compatible alias), canonical `/api/scale/*` REST routes (with `/api/bookoo/*` aliases), and `BrewByProxy-HMAC` auth + `brewbyproxy_session` cookie (accepting legacy `Bookoo-HMAC` & `bookoo_session`, with automatic scheme/path negotiation in Home Assistant for older bridges).
+  - Cleaned up stray BOOKOO-only copy across `README.md`, `SECURITY.md`, module docstrings, Web Portal pre-load defaults & toasts, Lovelace card picker (`BrewByProxy Shot Curve`), HA device manufacturer (`BrewByProxy`), and generic Python internals (`update_scale_measurement`, `mark_scale_disconnected`, `scale_mac`/`scale_name` in `state.json`).
 
 ### Fixed
 - **Stuck `Live · Brewing` card after empty flush (`portal_core.js`):** Fixed a `ReferenceError` when exiting live extraction mode (`loadShots(true)` -> `renderSelectedShot()` / `fetchShotHistory()`) that left the shot card stuck on `Live · Brewing` after a post-brew flush when `last_shot.id` had not changed.

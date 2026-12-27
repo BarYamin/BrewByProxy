@@ -259,7 +259,7 @@ async def test_portal_access_lock_challenge_response_hmac_and_replay_protection(
         "POST", "/api/auth/login", login_body, client_ip="10.0.0.9"
     )
     assert st == "200 OK"
-    assert any("Set-Cookie: bookoo_session=" in h for h in login_hdrs)
+    assert any("Set-Cookie: brewbyproxy_session=" in h for h in login_hdrs)
     login_sid = json.loads(raw.decode())["sid"]
     login_sess_key = derive_session_key(key1, login_sid, ch_ok, cn_ok)
     # Replaying the exact same login payload fails (single-use challenge consumed)

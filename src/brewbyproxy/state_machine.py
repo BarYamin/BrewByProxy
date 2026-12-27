@@ -380,8 +380,8 @@ class BridgeSession:
             return False
         return (self._clock() - self._last_sample_at) <= FRESH_TIMEOUT_SEC
 
-    def update_bookoo_measurement(self, m: BookooMeasurement) -> bool:
-        """Updates live BOOKOO state; returns True when armed 1st-drop detection triggers timer start."""
+    def update_scale_measurement(self, m: BookooMeasurement) -> bool:
+        """Updates live BLE scale state; returns True when armed 1st-drop detection triggers timer start."""
         now = self._clock()
         self.battery_percent = max(0, min(100, m.battery_percent))
         if m.standby_minutes is not None:
@@ -470,6 +470,9 @@ class BridgeSession:
                 return True
         return False
 
+    # Backwards-compatible alias
+    update_bookoo_measurement = update_scale_measurement
+
     @property
     def valve_is_open(self) -> bool:
         return self._valve_open_at is not None
@@ -540,7 +543,7 @@ class BridgeSession:
             return self.bookoo_serial_number
         return None
 
-    def mark_bookoo_disconnected(self) -> None:
+    def mark_scale_disconnected(self) -> None:
         self.flow_gps = 0.0
         self._last_sample_at = None
         self._tare_hold_until = 0.0
@@ -582,6 +585,9 @@ class BridgeSession:
         self._cup_tare_detector.reset()
         if self.shot_tracker is not None:
             self.shot_tracker.on_scale_disconnected()
+
+    # Backwards-compatible alias
+    mark_bookoo_disconnected = mark_scale_disconnected
 
     def on_mini_subscribed(self) -> None:
         self.subscribed = True

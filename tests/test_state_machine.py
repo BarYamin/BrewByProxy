@@ -264,7 +264,7 @@ async def test_standby_auto_shutdown_fires_only_after_stop_stream_and_grace_peri
     from brewbyproxy.bluez_gatt import LineaMiniBluezServer
     from brewbyproxy.web_server import PORTAL_HTML
 
-    assert "Auto power-off BOOKOO when Linea Mini enters standby" in PORTAL_HTML
+    assert "Auto power-off scale when Linea Mini enters standby" in PORTAL_HTML
     assert "auto_shutdown_on_standby" in PORTAL_HTML
 
     shutdown_count = 0

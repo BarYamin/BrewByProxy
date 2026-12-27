@@ -120,13 +120,14 @@ class HciDisconnectMonitor:
     def __init__(
         self,
         adapter: str = "hci0",
+        scale_mac_getter: Optional[Callable[[], Optional[str]]] = None,
         bookoo_mac_getter: Optional[Callable[[], Optional[str]]] = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._adapter = adapter
         self._adapter_index = parse_adapter_index(adapter)
-        self._bookoo_mac_getter = bookoo_mac_getter
-        self.scale_label = "BOOKOO"  # set to the active driver's display name by main
+        self._bookoo_mac_getter = scale_mac_getter or bookoo_mac_getter
+        self.scale_label = "Scale"  # set to the active driver's display name by main
         self._clock = clock
         self._sock: Optional[socket.socket] = None
         self._loop: Optional[asyncio.AbstractEventLoop] = None

@@ -248,7 +248,7 @@ class BaseScaleClient:
             if task and not task.done():
                 task.cancel()
         await self._disconnect_quietly()
-        self._session.mark_bookoo_disconnected()
+        self._session.mark_scale_disconnected()
 
     # ---- subclass hooks (override in concrete scale drivers) ------------------------------
 
@@ -464,7 +464,7 @@ class BaseScaleClient:
         self._released_until = ts + dur
         log.info("Released %s scale for %ds (official app / firmware update window)", self.DISPLAY_NAME, int(dur))
         await self._disconnect_quietly()
-        self._session.mark_bookoo_disconnected()
+        self._session.mark_scale_disconnected()
         if self.on_live_update is not None:
             self.on_live_update()
         return self.release_remaining_sec(now=ts)
@@ -653,7 +653,7 @@ class BaseScaleClient:
         """Processes a normalized scale measurement, persisting battery and returning 1st-drop trigger."""
         self._observe_scale_timer(m.timer_ms)
         prev_batt = self._session.battery_percent
-        triggered_first_drop = self._session.update_bookoo_measurement(m)
+        triggered_first_drop = self._session.update_scale_measurement(m)
         new_batt = self._session.battery_percent
         if new_batt != self._persisted_battery:
             self._persisted_battery = new_batt
@@ -777,7 +777,7 @@ class BaseScaleClient:
             except Exception as exc:
                 log.warning("%s connection cycle error (%s): %s: %s", self.DISPLAY_NAME, self._bound_mac, type(exc).__name__, exc)
             finally:
-                self._session.mark_bookoo_disconnected()
+                self._session.mark_scale_disconnected()
 
             if self._running:
                 await asyncio.sleep(RECONNECT_DELAY_SEC)
@@ -798,8 +798,8 @@ class BaseScaleClient:
             return None, None
         try:
             data = json.loads(self._state_file.read_text(encoding="utf-8"))
-            mac = str(data.get("bookoo_mac") or "").strip().upper() or None
-            name = str(data.get("bookoo_name") or "").strip() or None
+            mac = str(data.get("scale_mac") or data.get("bookoo_mac") or "").strip().upper() or None
+            name = str(data.get("scale_name") or data.get("bookoo_name") or "").strip() or None
             return mac, name
         except Exception:
             return None, None
@@ -841,10 +841,15 @@ class BaseScaleClient:
             if self._state_file.exists():
                 existing = json.loads(self._state_file.read_text(encoding="utf-8"))
             if mac:
+                resolved_name = name or self.DISPLAY_NAME
+                existing["scale_mac"] = mac
+                existing["scale_name"] = resolved_name
                 existing["bookoo_mac"] = mac
-                existing["bookoo_name"] = name or self.DISPLAY_NAME
+                existing["bookoo_name"] = resolved_name
                 existing["scale_type"] = scale_type or self.SCALE_TYPE
             else:
+                existing.pop("scale_mac", None)
+                existing.pop("scale_name", None)
                 existing.pop("bookoo_mac", None)
                 existing.pop("bookoo_name", None)
                 existing.pop("scale_type", None)
