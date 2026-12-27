@@ -59,7 +59,7 @@ def test_a_failing_listener_never_breaks_shot_recording(tmp_path, caplog) -> Non
 
 def test_url_validation_and_redaction() -> None:
     assert validate_url(" https://hooks.example/x?token=abc ") == "https://hooks.example/x?token=abc"
-    for bad in ("ftp://x", "hooks.example/x", "http://", "file:///etc/passwd"):
+    for bad in ("ftp://x", "hooks.example/x", "http://", "file:///etc/passwd", "http://host:99999/hook", "http://host:abc/"):
         with pytest.raises(ValueError):
             validate_url(bad)
     assert redacted("http://pi.local:8081/hook?token=secret") == "http://pi.local:8081"
@@ -82,7 +82,8 @@ class _Receiver:
         body = await reader.readexactly(int(headers.get("content-length", "0")))
         self.requests.append((line.strip(), headers, body))
         status = self.statuses.pop(0) if self.statuses else 200
-        writer.write(f"HTTP/1.1 {status} X\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".encode())
+        location = f"Location: {self.url}\r\n" if 300 <= status < 400 else ""  # redirect back to itself
+        writer.write(f"HTTP/1.1 {status} X\r\n{location}Content-Length: 0\r\nConnection: close\r\n\r\n".encode())
         await writer.drain()
         writer.close()
 
@@ -121,6 +122,22 @@ async def test_retries_once_then_logs_and_gives_up(caplog) -> None:
         assert len(rx.requests) == 2 and "HTTP 500" in caplog.text and "secret" not in caplog.text
     hook = ShotWebhook("http://127.0.0.1:9/hook", retry_delay_s=0.01)  # nothing listens on port 9
     assert not await hook.deliver({"id": "s3"})
+
+
+@pytest.mark.parametrize("status", [301, 302, 307, 308])
+async def test_redirects_are_refused_not_followed(status, caplog) -> None:
+    async with _Receiver([status, 200]) as rx:
+        with caplog.at_level(logging.WARNING):
+            assert not await ShotWebhook(rx.url, retry_delay_s=0.01).deliver({"id": "s1"})
+        assert [r[0] for r in rx.requests] == ["POST /hook?token=secret HTTP/1.1"]  # no GET, no retry
+    assert f"HTTP {status}" in caplog.text
+
+
+async def test_client_errors_are_not_retried(caplog) -> None:
+    async with _Receiver([404, 200]) as rx:
+        with caplog.at_level(logging.WARNING):
+            assert not await ShotWebhook(rx.url, retry_delay_s=0.01).deliver({"id": "s1"})
+        assert len(rx.requests) == 1 and "HTTP 404" in caplog.text
 
 
 async def test_a_dead_receiver_cannot_pile_up_deliveries(monkeypatch) -> None:

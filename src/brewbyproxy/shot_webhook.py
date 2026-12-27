@@ -2,7 +2,8 @@
 
 Fire-and-forget and standard library only. A slow or unreachable receiver never delays shot
 tracking, the Linea Mini link or the portal: each POST runs in a worker thread with a short
-timeout, is retried once, and a failure is only logged.
+timeout, is retried once after a network error or 5xx (redirects are refused), and a failure is
+only logged.
 """
 
 from __future__ import annotations
@@ -30,6 +31,10 @@ def validate_url(url: str) -> str:
     parts = urllib.parse.urlsplit(url.strip())
     if parts.scheme not in ("http", "https") or not parts.hostname:
         raise ValueError(f"SHOT_WEBHOOK_URL must be an http:// or https:// URL, got {url!r}")
+    try:
+        parts.port  # raises ValueError for a non-numeric or out-of-range port
+    except ValueError:
+        raise ValueError(f"SHOT_WEBHOOK_URL has an invalid port, got {url!r}") from None
     return url.strip()
 
 
@@ -38,6 +43,16 @@ def redacted(url: str) -> str:
     parts = urllib.parse.urlsplit(url)
     port = f":{parts.port}" if parts.port else ""
     return f"{parts.scheme}://{parts.hostname}{port}"
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuses 3xx: urllib would turn the POST into a GET or send the shot to another host."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
+        return None  # urllib then raises HTTPError with the 3xx code
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
 
 
 def build_payload(shot: dict[str, Any]) -> dict[str, Any]:
@@ -58,7 +73,7 @@ class ShotWebhook:
             method="POST",
             headers={"Content-Type": "application/json", "User-Agent": f"BrewByProxy/{__version__}"},
         )
-        with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:  # noqa: S310 (validated http/https)
+        with _OPENER.open(req, timeout=self.timeout_s) as resp:  # validated http/https, no redirects
             return int(resp.status)
 
     async def deliver(self, shot: dict[str, Any]) -> bool:
@@ -71,6 +86,8 @@ class ShotWebhook:
                 return True
             except urllib.error.HTTPError as exc:
                 error = f"HTTP {exc.code}"
+                if exc.code < 500:
+                    break  # 3xx and 4xx will not change on a retry
             except (urllib.error.URLError, OSError, ValueError) as exc:
                 error = str(getattr(exc, "reason", exc)) or type(exc).__name__
             if attempt == 1:
