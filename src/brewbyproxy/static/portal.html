@@ -99,12 +99,6 @@
       </div>
       <div class="sub" id="shotHint" style="margin-bottom:8px">Pull an espresso shot (&gt;= 5 g) to record extraction curve, drip-tail, and dial-in hints.</div>
       <div id="shotBody" style="display:none">
-        <div class="shot-grid">
-          <div class="shot-stat"><span class="m-lbl">YIELD (CUT + DRIP)</span><strong id="shotYield">--</strong></div>
-          <div class="shot-stat"><span class="m-lbl">1ST DROP / EXTRACTION</span><strong id="shotTime">--</strong></div>
-          <div class="shot-stat"><span class="m-lbl">AVG / PEAK FLOW</span><strong id="shotFlow">--</strong></div>
-          <div class="shot-stat"><span class="m-lbl">VALVE TIME / RECORDED</span><strong id="shotValve">--</strong></div>
-        </div>
         <div class="chart-bar">
           <div class="chart-readout" id="shotReadout">Hover or drag to inspect · scroll/pinch to zoom</div>
           <div class="chart-tools">
@@ -114,9 +108,15 @@
           </div>
         </div>
         <svg class="shot-curve" id="shotCurve" viewBox="0 0 480 175"></svg>
-        <div class="sub" style="display:flex;justify-content:space-between;margin-bottom:6px">
+        <div class="sub" style="display:flex;justify-content:space-between;margin-bottom:10px">
           <span><span style="color:#ffd54f">■</span> Weight (g) · <span style="color:#4fc3f7">■</span> Flow (g/s)</span>
           <span id="shotLegend"></span>
+        </div>
+        <div class="shot-grid">
+          <div class="shot-stat"><span class="m-lbl">YIELD (CUT + DRIP)</span><strong id="shotYield">--</strong></div>
+          <div class="shot-stat"><span class="m-lbl">1ST DROP / EXTRACTION</span><strong id="shotTime">--</strong></div>
+          <div class="shot-stat"><span class="m-lbl">AVG / PEAK FLOW</span><strong id="shotFlow">--</strong></div>
+          <div class="shot-stat"><span class="m-lbl">VALVE TIME / RECORDED</span><strong id="shotValve">--</strong></div>
         </div>
         <div class="shot-hist" id="shotHist"></div>
         <div class="actions" style="margin-top:8px">

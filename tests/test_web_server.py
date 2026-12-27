@@ -1296,6 +1296,7 @@ def test_first_session_new_feature_badges_and_no_sticky_labs_dot() -> None:
     assert 'data-new-dot="labs"' in ws.PORTAL_HTML
     assert 'id="smartFlushFilterRow"' in ws.PORTAL_HTML
     assert ".new-pill" in ws.PORTAL_HTML
+    assert ws.PORTAL_HTML.index('id="shotCurve"') < ws.PORTAL_HTML.index('class="shot-grid"')
 
     node = shutil.which("node")
     if node is None:
