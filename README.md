@@ -51,8 +51,8 @@ Served directly from the Raspberry Pi at **`http://brewbyproxy.local`** (zero cl
 ### La Marzocco Brew-by-Weight (BBW) Relay
 - **Permanent Static Public BLE MAC:** Unlike non-rooted phones that rotate their BLE MAC every ~15 minutes, Linux BlueZ advertises the Pi's hardware public MAC permanently (`Privacy = off`). Pair **`LMZ-BREWBYPROXY`** once in the La Marzocco app and your Linea Mini **auto-reconnects every morning out of standby**.
 - **Low-Latency 20 Hz Streaming:** Uses BlueZ `AcquireNotify` direct `SOCK_SEQPACKET` sockets (zero D-Bus per-packet overhead) to relay live weight at the Linea Mini's requested **20 Hz (50 ms)** cadence.
-- **Full Command Relay & Hardening:** Forwards Linea Mini **Tare** and **Timer Start / Stop / Reset** to the BOOKOO, skips redundant brew-start `TARE` writes when the scale is already stable at `±0.05 g` (zero extra beep or ADC settle delay after cup-settle auto-tare), suppresses duplicate mid-shot `TARE`/`START` retries, automatically resets the timer after short empty flushes, and stops fake ACKs if the physical scale drops offline.
-- **Smart Standby or 0.00 g Keepalive:** Choose whether the Pi keeps the Linea Mini connected with `0.00 g` keepalive while the scale is off (instant wake) or enters Smart Standby (only advertises while the BOOKOO is on).
+- **Full Command Relay & Hardening:** Forwards Linea Mini **Tare** and **Timer Start / Stop / Reset** to your scale, skips redundant brew-start `TARE` writes when the scale is already stable at `±0.05 g` (zero extra beep or ADC settle delay after cup-settle auto-tare), suppresses duplicate mid-shot `TARE`/`START` retries, automatically resets the timer after short empty flushes, and stops fake ACKs if the physical scale drops offline.
+- **Smart Standby or 0.00 g Keepalive:** Choose whether the Pi keeps the Linea Mini connected with `0.00 g` keepalive while the scale is off (instant wake) or enters Smart Standby (only advertises while the scale is on).
 - **Resilient BLE Recovery & Watchdog:** Includes direct-connect BLE fallback when discovery scans miss the scale, automatic **BlueZ stale-link recovery** (clears stuck `Connected` device objects after supervision timeouts), a **`bluetoothd` restart watchdog** that cleanly restarts the bridge so GATT services and advertising re-register automatically, and an HCI BLE disconnect reason monitor (logs exact codes such as `0x08` Supervision Timeout or `0x13` Remote User Terminated).
 
 ### 5-Tab Web Portal (`http://brewbyproxy.local`)
@@ -79,10 +79,10 @@ Zero external dependencies — served directly from the Pi in a mobile-friendly 
 
 ### Brew Automations & Platter Gestures
 - **Auto-Tare When Glass Settles:** Places a glass/cup (`>= 35 g`) on the scale and waits `0.8 s` for stability, then automatically sends `TARE` so your cup is pre-tared before BBW begins. Rejects finger taps, bean doses (`< 35 g`), cup lifts, and finished espresso shots (strictly paused during brewing + 3 s cooldown).
-- **Platter Triple-Tap Gesture:** Three crisp taps on the scale platter (`>= 15 g` sharp pulses returning to baseline in `<= 0.65 s`) play a **2-beep confirmation chime** on the BOOKOO and emit a `triple_tap` event to Home Assistant — ideal for putting your Linea Mini into standby and powering off the scale without touching your phone. Strictly paused during shots and for 3 s after valve close/tare.
-- **Auto Power-Off on Linea Mini Standby:** Automatically powers off the BOOKOO scale ~5 s after the Linea Mini enters standby (`STOP_STREAM`).
-- **BBW / BBT Ready Chime:** Plays 1 short beep on the BOOKOO when BBW is armed and ready (or 2 beeps when Experimental Brew-by-Time is armed).
-- **Start Scale Timer on 1st Drop:** Optionally holds the BOOKOO timer at `0.0 s` until the first drop hits a configurable threshold (`0.1–2.0 g`), instead of starting at valve open.
+- **Platter Triple-Tap Gesture:** Three crisp taps on the scale platter (`>= 15 g` sharp pulses returning to baseline in `<= 0.65 s`) play a **2-beep confirmation chime** (on scales with buzzer control) and emit a `triple_tap` event to Home Assistant — ideal for putting your Linea Mini into standby and powering off the scale without touching your phone. Strictly paused during shots and for 3 s after valve close/tare.
+- **Auto Power-Off on Linea Mini Standby:** Automatically powers off supported scales ~5 s after the Linea Mini enters standby (`STOP_STREAM`).
+- **BBW / BBT Ready Chime:** Plays 1 short beep on supported scales when BBW is armed and ready (or 2 beeps when Experimental Brew-by-Time is armed).
+- **Start Scale Timer on 1st Drop:** Optionally holds the scale timer at `0.0 s` until the first drop hits a configurable threshold (`0.1–2.0 g`), instead of starting at valve open.
 - **Experimental Brew-by-Time (BBT):** After recording at least 3 real BBW shots, learns your machine's drip-tail and lead-time profile to stream a reference-shaped synthetic weight curve that closes the Linea Mini valve right at your target brew time (`5–60 s`, counted from valve open or 1st drop) while landing on your active Dose target.
 
 ### Native Home Assistant Integration (HACS)
@@ -189,23 +189,22 @@ Press `Ctrl+C` to exit logs.
 
 ## Step 5: Pair Your Scale (One-Time)
 
-1. Turn your **BOOKOO Mini / Ultra** ON near the Pi.
+1. Turn your BLE scale (**BOOKOO Mini / Ultra** or **Felicita Arc / Incline / Parallel**) ON near the Pi.
 2. Open **`http://brewbyproxy.local`** → **Scale** tab → click **Scan Scales**.
-3. Pick your BOOKOO scale from the dropdown and click **Pair Scale**.
-   - Its MAC address is saved to `/var/lib/brewbyproxy/state.json` and the Pi will reconnect automatically whenever you turn the scale on.
-   - With **BBW Auto-Guard** enabled (default), the bridge automatically ensures the scale is in BBW-compatible **Timing** mode whenever it connects.
-   - For lowest BBW lag, turn **Flow rate smoothing OFF** in the **Scale** tab.
-4. **Felicita scale instead?** The scan also lists Felicita scales (`SCALE_TYPE=auto`, the default). Pair it the same way; the bridge restarts once with the Felicita driver, and the portal and Home Assistant hide the controls the Felicita does not have. Brew-by-Weight works the same: the bridge estimates the flow rate from the weight stream, and tare/timer use the Felicita's own commands. Switch the scale to grams.
+3. Pick your scale from the dropdown and click **Pair Scale**.
+   - Its MAC address and driver type are saved to `/var/lib/brewbyproxy/state.json` and the Pi will reconnect automatically whenever you turn the scale on.
+   - On BOOKOO scales, **BBW Auto-Guard** (default ON) ensures **Timing** mode on connect, and turning **Flow rate smoothing OFF** minimizes BBW lag.
+   - On Felicita scales (`SCALE_TYPE=auto`, the default), the bridge restarts once with the Felicita driver, estimates flow from the weight stream, and automatically hides BOOKOO-only controls in the portal and Home Assistant. Switch the Felicita to grams.
 
 ---
 
 ## Step 6: Daily Routine
 
 1. Wake your **Linea Mini** out of standby → it automatically reconnects to `LMZ-BREWBYPROXY` *(or `LMZ-BOOKOO` on migrated installs)*.
-2. Turn on your **BOOKOO** scale → the Pi connects within seconds and chimes once when BBW is ready.
+2. Turn on your scale → the Pi connects within seconds (and chimes once when BBW is ready on supported scales).
 3. Set down your espresso glass → **Auto-Tare** settles and zeros the scale to `0.0 g` automatically.
 4. Pull the brew paddle → the Mini runs Brew-by-Weight, stops at your target dose, and the bridge logs your extraction curve & dial-in hints.
-5. When done, put the machine in standby (or **triple-tap the scale platter** with Home Assistant configured) → the machine enters standby and the BOOKOO powers off automatically.
+5. When done, put the machine in standby (or **triple-tap the scale platter** with Home Assistant configured) → the machine enters standby and supported scales power off automatically.
 
 ---
 
@@ -219,12 +218,12 @@ This repository includes a native local-push Home Assistant integration (`custom
 3. Install **BrewByProxy** and **restart Home Assistant**.
 4. Go to **Settings → Devices & Services → Add Integration** → search **BrewByProxy**.
 5. Enter your bridge URL (e.g. `http://brewbyproxy.local` or `http://<PI_IP_ADDRESS>`).
-   - **Portal Password (optional):** Leave blank unless you enabled **Portal Access Lock** on the Pi (in which case enter the same password — Home Assistant authenticates via zero-plaintext challenge-response & per-request `Bookoo-HMAC` signatures on REST & SSE calls, never sending the password over the network).
+   - **Portal Password (optional):** Leave blank unless you enabled **Portal Access Lock** on the Pi (in which case enter the same password — Home Assistant authenticates via zero-plaintext challenge-response & per-request `BrewByProxy-HMAC` signatures on REST & SSE calls, never sending the password over the network).
    - *(If you enable or change the portal password after already setting up Home Assistant, HA automatically prompts you to re-authenticate — or click **⋮ → Reconfigure** on the **BrewByProxy** integration to update the password in place without losing any entities, history, or dashboard cards.)*
 
 ### Exposed Entities
 - **Sensors:** `Weight`, `Flow rate`, `Shot timer`, `Scale battery`, `Scale mode`, `Scale firmware`, `Bridge version`, `Advertise name`, `Last shot yield`, `Last shot time`, `Last shot diagnosis`, `Brew-by-Time readiness (Experimental)`.
-- **Binary Sensors:** `BOOKOO scale connected`, `Linea Mini connected`, `Brew-by-Weight streaming`, `Shot timer running`, `BLE advertising`, `Scale released for official app`, `Scale BBW mode ready`.
+- **Binary Sensors:** `Scale connected`, `Linea Mini connected`, `Brew-by-Weight streaming`, `Shot timer running`, `BLE advertising`, `Scale released for official app`, `Scale BBW mode ready`.
 - **Switches:** `Flow smoothing`, `Short-press power on`, `Touch guard (Experimental)`, `Release scale (5 min)`, `Start timer on 1st drop`, `BBW Auto-Guard`, `Platter tap gestures`, `Auto-tare on glass settled`, `Brew-by-Time (Experimental)`, `Brew-by-Time from 1st drop (Experimental)`.
 - **Select / Numbers / Buttons:** `Scale mode control`, `Buzzer volume`, `Auto-standby timeout`, `1st-drop timer threshold`, `Brew-by-Time target`, `Tare scale`, `Tare + Start timer`, `Power off scale`.
 - **Event, Image & Update:** `Scale tap` (`event_type: triple_tap`), `Last shot curve` (SVG), and `Scale firmware` (read-only firmware update notifications + release notes).
@@ -234,8 +233,8 @@ The integration automatically registers the `brewbyproxy-shot-card` frontend mod
 
 ```yaml
 type: custom:brewbyproxy-shot-card
-yield_entity: sensor.brewbyproxy_lmz_bookoo_last_shot_yield
-diagnosis_entity: sensor.brewbyproxy_lmz_bookoo_last_shot_diagnosis
+yield_entity: sensor.brewbyproxy_lmz_brewbyproxy_last_shot_yield
+diagnosis_entity: sensor.brewbyproxy_lmz_brewbyproxy_last_shot_diagnosis
 ```
 *(Replace entity IDs with your device's exact entity IDs.)*
 
@@ -243,12 +242,12 @@ diagnosis_entity: sensor.brewbyproxy_lmz_bookoo_last_shot_diagnosis
 Combine the `Scale tap` event entity with your Home Assistant La Marzocco integration:
 
 ```yaml
-alias: "BOOKOO Triple-Tap: Machine Standby & Scale Power Off"
-description: Puts the Linea Mini into standby and powers off the BOOKOO scale on platter triple-tap.
+alias: "BrewByProxy Triple-Tap: Machine Standby & Scale Power Off"
+description: Puts the Linea Mini into standby and powers off the scale on platter triple-tap.
 mode: single
 triggers:
   - trigger: state
-    entity_id: event.bookoo_lm_bridge_lmz_bookoo_scale_tap
+    entity_id: event.brewbyproxy_lmz_brewbyproxy_scale_tap
     not_from:
       - unavailable
     not_to:
@@ -265,12 +264,12 @@ actions:
       seconds: 1
   - if:
       - condition: state
-        entity_id: binary_sensor.bookoo_lm_bridge_lmz_bookoo_bookoo_scale_connected
+        entity_id: binary_sensor.brewbyproxy_lmz_brewbyproxy_scale_connected
         state: "on"
     then:
       - action: button.press
         target:
-          entity_id: button.bookoo_lm_bridge_lmz_bookoo_power_off_scale
+          entity_id: button.brewbyproxy_lmz_brewbyproxy_power_off_scale
 ```
 
 ---
@@ -323,7 +322,7 @@ By default, the Web Portal requires no login for zero-friction home use. If othe
 1. Open **`http://brewbyproxy.local`** → **System** tab → **Portal Access Lock**.
 2. **Enable Lock:** Enter a new password (min 4 characters) and confirm — your current browser stays signed in automatically while other devices see a dark-mode **Unlock Portal** screen and `/api/*` + `/api/events` SSE return `401 Unauthorized`.
 3. **Update or Remove Lock:** Enter your **Current password** to change the password (revokes all other sessions) or remove the lock completely.
-4. **Home Assistant & API clients:** Enter the same password in the optional **Portal Password** field when adding the HACS integration — Home Assistant derives the `PBKDF2-HMAC-SHA256` key locally from `GET /api/auth/challenge` and signs every request with `Authorization: Bookoo-HMAC` (timestamp + single-use nonce + body hash; plaintext `Bearer` is rejected).
+4. **Home Assistant & API clients:** Enter the same password in the optional **Portal Password** field when adding the HACS integration — Home Assistant derives the `PBKDF2-HMAC-SHA256` key locally from `GET /api/auth/challenge` and signs every request with `Authorization: BrewByProxy-HMAC` (legacy `Bookoo-HMAC` also accepted; timestamp + single-use nonce + body hash; plaintext `Bearer` is rejected).
 5. **Forgot your password?** Reset it cleanly over SSH:
    ```bash
    sudo rm -f /var/lib/brewbyproxy/auth.json && sudo systemctl restart brewbyproxy
@@ -331,7 +330,7 @@ By default, the Web Portal requires no login for zero-friction home use. If othe
 
 ### Built-In Hardening
 - **Zero plaintext passwords at rest or on the wire:** Only a random 16-byte salt + `PBKDF2-HMAC-SHA256` (`100,000` iterations) digest is written to root-only `0600` `/var/lib/brewbyproxy/auth.json`. Both the Web Portal (using native `window.crypto.subtle` on HTTPS/`localhost` with an audited, SHA-256-pinned `fast-sha256` fallback on plain LAN HTTP) and Home Assistant never transmit the plaintext password — not even during login or password rotation.
-- **Per-request `Bookoo-HMAC` & replay protection:** Every `/api/*` and `/api/events` request is signed with a `±60 s` timestamp, single-use random nonce (rejected on replay), and `SHA-256` body hash. Browser sessions derive a per-session signing key locally (never sent over HTTP) and restrict the `HttpOnly; SameSite=Strict` cookie to the static HTML shell so stealing the cookie alone cannot call `/api/*`. Per-IP brute-force backoff enforces a 60 s cooldown after 5 failed attempts.
+- **Per-request `BrewByProxy-HMAC` & replay protection:** Every `/api/*` and `/api/events` request is signed with a `±60 s` timestamp, single-use random nonce (rejected on replay), and `SHA-256` body hash. Browser sessions derive a per-session signing key locally (never sent over HTTP) and restrict the `HttpOnly; SameSite=Strict` cookie to the static HTML shell so stealing the cookie alone cannot call `/api/*`. Per-IP brute-force backoff enforces a 60 s cooldown after 5 failed attempts.
 - **CSRF & browser headers:** All mutating `POST` requests enforce `Sec-Fetch-Site` / `Origin` validation (blocking malicious public websites from triggering bridge actions over LAN), with `CSP`, `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: no-referrer`.
 - **Fail-closed SHA-256 OTA & installer:** Both `install-deb.sh` and in-app OTA strictly verify `https://github.com/BarYamin/BrewByProxy/releases/download/` URLs and `SHA256SUMS.txt` digests before installing.
 
@@ -345,7 +344,7 @@ By default, the Web Portal requires no login for zero-friction home use. If othe
   - If using Smart Standby, click **Pairing / Test Mode (3m)** in the **Brew & Bridge** tab.
 - **La Marzocco app says "Location update required" / "Command failed" right after pairing:**
   - Temporarily place the Pi right next to the Linea Mini drip tray for the 10-second RSSI calibration, ensure **Keepalive** or **Pairing / Test Mode (3m)** is ON, and tap the orange scale card in the LM app. Once calibrated (green), move the Pi back to its normal spot.
-- **BOOKOO connects slowly or drops mid-shot:**
+- **Scale connects slowly or drops mid-shot:**
   - Place the Pi within ~2–3 m of the drip tray and avoid tucking it directly behind the stainless steel boiler (metal panels attenuate 2.4 GHz BLE).
   - Download a scrubbed **Diagnostics JSON** bundle from **System → Diagnostics Export** — it includes recent HCI disconnect reason codes (e.g. `0x08` Supervision Timeout indicates RF interference/range).
 - **Linea Mini does not reconnect after standby:**

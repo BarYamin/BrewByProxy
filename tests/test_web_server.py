@@ -367,8 +367,8 @@ async def test_web_portal_bookoo_controls_endpoints_and_ui() -> None:
     import socket
     from brewbyproxy.web_server import PORTAL_HTML, PortalCallbacks, WebPortalServer
 
-    assert "BOOKOO Scale Controls" in PORTAL_HTML
-    assert "Release BOOKOO (5 min)" in PORTAL_HTML
+    assert "Scale Controls" in PORTAL_HTML
+    assert "Release Scale (5 min)" in PORTAL_HTML
     assert "/api/bookoo/settings" in PORTAL_HTML
     assert "/api/bookoo/shutdown" in PORTAL_HTML
     assert "/api/bookoo/release" in PORTAL_HTML

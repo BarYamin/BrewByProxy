@@ -1,4 +1,4 @@
-"""Core Acaia <-> BOOKOO bridge session state machine (transport-agnostic)."""
+"""Core Acaia <-> BLE scale bridge session state machine (transport-agnostic)."""
 
 from __future__ import annotations
 

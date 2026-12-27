@@ -1,4 +1,4 @@
-"""Platter tap gesture detector for 10 Hz BOOKOO scale weight streams."""
+"""Platter tap and cup-settle detectors for 10 Hz BLE scale weight streams."""
 
 from __future__ import annotations
 

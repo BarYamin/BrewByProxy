@@ -85,7 +85,7 @@ async function toggleReadyChime(enabled) {
     method: 'POST', headers: {'Content-Type':'application/json'},
     body: JSON.stringify({ ready_chime_enabled: enabled })
   });
-  toast(enabled ? 'BOOKOO ready chime ON (1=BBW, 2=BBT)' : 'BOOKOO ready chime OFF');
+  toast(enabled ? `${_scaleBrand} ready chime ON (1=BBW, 2=BBT)` : `${_scaleBrand} ready chime OFF`);
   poll();
 }
 

@@ -93,7 +93,7 @@ def fallback_commit_bullets(prev_tag: Optional[str], current_ref: str) -> str:
 def build_release_notes(
     tag: str,
     changelog_path: Path,
-    repo: str = "BarYamin/bookoo-lm-pi",
+    repo: str = "BarYamin/BrewByProxy",
     channel: str = "stable",
     prev_tag: Optional[str] = None,
 ) -> str:

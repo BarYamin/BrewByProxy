@@ -77,7 +77,7 @@ class BrewByProxyConfigFlow(ConfigFlow, domain=DOMAIN):
             elif data is not None:
                 mini = data.get("mini") or {}
                 mac = str(mini.get("static_mac") or "").strip().upper()
-                adv_name = str(mini.get("advertise_name") or "LMZ-BOOKOO")
+                adv_name = str(mini.get("advertise_name") or "LMZ-BREWBYPROXY")
                 unique_id = mac or base_url.lower()
                 await self.async_set_unique_id(unique_id)
                 self._abort_if_unique_id_configured()

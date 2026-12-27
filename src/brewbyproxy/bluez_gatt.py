@@ -1,4 +1,4 @@
-"""BlueZ GATT peripheral server and LE advertisement lifecycle for LMZ-BOOKOO."""
+"""BlueZ GATT peripheral server and LE advertisement lifecycle for BrewByProxy."""
 
 import asyncio
 import logging

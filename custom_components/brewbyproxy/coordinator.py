@@ -413,7 +413,7 @@ class BrewByProxyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         data = self.data or {}
         mini = data.get("mini") or {}
         mac = self.static_mac
-        adv_name = str(mini.get("advertise_name") or "LMZ-BOOKOO")
+        adv_name = str(mini.get("advertise_name") or "LMZ-BREWBYPROXY")
         version = str(data.get("version") or "")
         identifier = mac or self._entry.entry_id
         connections = {(CONNECTION_BLUETOOTH, mac)} if mac else set()
@@ -422,7 +422,7 @@ class BrewByProxyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             identifiers={(DOMAIN, identifier)},
             connections=connections,
             name=f"BrewByProxy ({adv_name})",
-            manufacturer="BOOKOO / La Marzocco Bridge",
+            manufacturer="BrewByProxy",
             model="Raspberry Pi Zero 2 W",
             sw_version=version or None,
             configuration_url=self.base_url,

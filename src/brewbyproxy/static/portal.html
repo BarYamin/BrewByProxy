@@ -46,9 +46,9 @@
     <div class="row">
       <span class="dot" id="bkDot"></span>
       <div class="info">
-        <strong id="bkTitle">BOOKOO Scale</strong>
+        <strong id="bkTitle">Scale</strong>
         <div class="sub" id="bkSub">Loading...</div>
-        <a class="quick-link" id="pairShortcut" style="display:none" onclick="switchTab('scale')">Pair a BOOKOO scale →</a>
+        <a class="quick-link" id="pairShortcut" style="display:none" onclick="switchTab('scale')">Pair a scale →</a>
       </div>
     </div>
     <div class="row">
@@ -162,16 +162,16 @@
       </div>
       <div id="releaseWrap" data-cap="release_for_app" style="margin-top:10px;padding-top:10px;border-top:1px solid #242a32">
         <div class="sub" id="releaseDesc" style="margin-bottom:6px">
-          Need the official BOOKOO app (e.g. for scale firmware updates)? Release the scale so your phone can connect:
+          Need the official scale app (e.g. for firmware updates)? Release the scale so your phone can connect:
         </div>
         <div class="actions" style="margin-top:0">
-          <button id="releaseBtn" onclick="toggleRelease()">Release BOOKOO (5 min)</button>
+          <button id="releaseBtn" onclick="toggleRelease()">Release Scale (5 min)</button>
         </div>
       </div>
     </div>
 
     <div class="card">
-      <h2 id="scaleControlsTitle">BOOKOO Scale Controls</h2>
+      <h2 id="scaleControlsTitle">Scale Controls</h2>
       <label class="toggle-row" id="smoothRow" data-cap="flow_smoothing" style="margin-top:0;padding-top:2px;border-top:none">
         <input type="checkbox" id="smoothCheck" onchange="toggleSmoothing(this.checked)" disabled />
         <span>Flow rate smoothing <span class="sub">(turn OFF for lowest BBW lag)</span></span>
@@ -271,11 +271,11 @@
       <h2>Brew Automations</h2>
       <label class="toggle-row" id="autoShutdownRow" data-cap="auto_shutdown_on_standby" style="margin-top:0;padding-top:2px;border-top:none">
         <input type="checkbox" id="autoShutdownCheck" onchange="toggleAutoShutdown(this.checked)" />
-        <span id="autoShutdownLbl">Auto power-off BOOKOO when Linea Mini enters standby</span>
+        <span id="autoShutdownLbl">Auto power-off scale when Linea Mini enters standby</span>
       </label>
       <label class="toggle-row" id="readyChimeRow" data-cap="ready_chime">
         <input type="checkbox" id="readyChimeCheck" onchange="toggleReadyChime(this.checked)" />
-        <span>Chime <span class="brand-name">BOOKOO</span> when BBW/BBT ready <span class="sub">(1 beep = BBW · 2 beeps = BBT)</span></span>
+        <span>Chime <span class="brand-name">scale</span> when BBW/BBT ready <span class="sub">(1 beep = BBW · 2 beeps = BBT)</span></span>
       </label>
       <label class="toggle-row">
         <input type="checkbox" id="firstDropCheck" onchange="toggleFirstDrop(this.checked)" />
@@ -302,7 +302,7 @@
       </div>
       <label class="toggle-row">
         <input type="checkbox" id="keepaliveCheck" onchange="toggleKeepalive(this.checked)" />
-        <span>Keep Mini connected when <span class="brand-name">BOOKOO</span> is off (0.00 g keepalive)</span>
+        <span>Keep Mini connected when <span class="brand-name">scale</span> is off (0.00 g keepalive)</span>
       </label>
     </div>
   </section>
@@ -331,7 +331,7 @@
       </div>
       <label class="toggle-row">
         <input type="checkbox" id="bbtFirstDropCheck" onchange="toggleBbtFirstDrop(this.checked)" />
-        <span>Count time from 1st drop <span class="sub">(requires <span class="brand-name">BOOKOO</span> on; falls back to valve open if off)</span></span>
+        <span>Count time from 1st drop <span class="sub">(requires <span class="brand-name">scale</span> on; falls back to valve open if off)</span></span>
       </label>
     </div>
 

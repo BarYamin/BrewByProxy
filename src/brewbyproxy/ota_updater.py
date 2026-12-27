@@ -1,4 +1,4 @@
-"""Safe tokenless OTA updater for BOOKOO LM Pi (GitHub Releases: Stable & Beta channels)."""
+"""Safe tokenless OTA updater for BrewByProxy (GitHub Releases: Stable & Beta channels)."""
 
 from __future__ import annotations
 

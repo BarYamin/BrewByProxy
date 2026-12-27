@@ -1,4 +1,4 @@
-"""Privacy-safe local diagnostic bundle collector for BOOKOO LM Pi."""
+"""Privacy-safe local diagnostic bundle collector for BrewByProxy."""
 
 from __future__ import annotations
 

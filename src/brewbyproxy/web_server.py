@@ -1,4 +1,4 @@
-"""Zero-dependency asyncio HTTP Web Portal for monitoring and configuring BOOKOO LM Pi."""
+"""Zero-dependency asyncio HTTP Web Portal for monitoring and configuring BrewByProxy."""
 
 from __future__ import annotations
 

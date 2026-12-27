@@ -51,7 +51,7 @@ BINARY_SENSOR_DESCRIPTIONS: tuple[BookooBinarySensorDescription, ...] = (
     BookooBinarySensorDescription(
         key="bookoo_connected",
         translation_key="bookoo_connected",
-        name="BOOKOO scale connected",
+        name="Scale connected",
         device_class=BinarySensorDeviceClass.CONNECTIVITY,
         is_on_fn=lambda d: bool(_bookoo(d).get("connected")),
     ),

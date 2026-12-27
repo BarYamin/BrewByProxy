@@ -597,7 +597,7 @@ window.customCards = window.customCards || [];
 if (!window.customCards.some(c => c.type === 'brewbyproxy-shot-card')) {
   window.customCards.push({
     type: 'brewbyproxy-shot-card',
-    name: 'BOOKOO Shot Curve',
+    name: 'BrewByProxy Shot Curve',
     description: 'Interactive espresso extraction curve (weight & flow) with hover/touch scrub and zoom/pan.',
   });
 }

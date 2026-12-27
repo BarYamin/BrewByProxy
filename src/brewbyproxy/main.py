@@ -1,4 +1,4 @@
-"""Daemon entrypoint for the Raspberry Pi BOOKOO <-> Linea Mini BLE bridge + Web Portal."""
+"""Daemon entrypoint for the BrewByProxy BLE scale <-> Linea Mini bridge + Web Portal."""
 
 from __future__ import annotations
 
