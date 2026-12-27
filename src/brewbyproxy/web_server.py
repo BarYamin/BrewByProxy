@@ -134,6 +134,7 @@ class PortalCallbacks:
     set_auto_compatible_mode: Optional[Callable[[bool], Awaitable[bool]]] = None
     set_tap_gestures_enabled: Optional[Callable[[bool], Awaitable[bool]]] = None
     set_auto_tare_on_cup: Optional[Callable[[bool], Awaitable[bool]]] = None
+    set_smart_flush_filter: Optional[Callable[[bool], Awaitable[bool]]] = None
     set_bookoo_ultra_weight_limit: Optional[Callable[[int], Awaitable[bool]]] = None
     set_bookoo_ultra_body_color: Optional[Callable[[int], Awaitable[bool]]] = None
     set_bookoo_ultra_auto_stop: Optional[Callable[[int, int], Awaitable[bool]]] = None
@@ -765,6 +766,10 @@ class WebPortalServer:
                 resp["auto_tare_on_cup"] = await self._cb.set_auto_tare_on_cup(
                     bool(req.get("auto_tare_on_cup"))
                 )
+            if "smart_flush_filter" in req and self._cb.set_smart_flush_filter is not None:
+                resp["smart_flush_filter"] = await self._cb.set_smart_flush_filter(
+                    bool(req.get("smart_flush_filter"))
+                )
             if "timer_start_on_first_drop" in req and self._cb.set_timer_start_on_first_drop is not None:
                 resp["timer_start_on_first_drop"] = await self._cb.set_timer_start_on_first_drop(
                     bool(req.get("timer_start_on_first_drop"))
@@ -907,6 +912,7 @@ class WebPortalServer:
             bookoo.get("auto_compatible_mode"),
             bool(bookoo.get("tap_gestures_enabled", True)),
             bool(bookoo.get("auto_tare_on_cup", True)),
+            bool(bookoo.get("cup_present", False)),
             (bookoo.get("last_tap_event") or {}).get("seq"),
             (bookoo.get("ultra") or {}).get("weight_limit_code"),
             (bookoo.get("ultra") or {}).get("body_color_code"),
@@ -933,6 +939,7 @@ class WebPortalServer:
             bool(mini.get("brew_by_time_enabled")),
             round(float(mini.get("brew_by_time_sec", 28.0)), 1),
             bool(mini.get("brew_by_time_from_first_drop")),
+            bool(mini.get("smart_flush_filter", False)),
             bool(bbt.get("ready")),
             int(bbt.get("reference_shots") or 0),
             ota.get("channel"),
@@ -940,6 +947,8 @@ class WebPortalServer:
             bool(ota.get("update_available")),
             active_shot.get("state"),
             active_shot.get("elapsed_s"),
+            active_shot.get("cup_present"),
+            active_shot.get("first_drop_s"),
             len(active_shot.get("curve") or []),
             last_shot.get("id"),
             last_shot.get("final_weight_g"),

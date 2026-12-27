@@ -101,6 +101,7 @@ async def run_daemon(
         if "auto_tare_on_cup" in saved
         else True
     )
+    effective_smart_flush_filter = bool(saved.get("smart_flush_filter", False))
     effective_first_drop = (
         bool(saved["timer_start_on_first_drop"])
         if "timer_start_on_first_drop" in saved
@@ -120,6 +121,7 @@ async def run_daemon(
     session.auto_compatible_mode = effective_auto_compatible_mode
     session.tap_gestures_enabled = effective_tap_gestures
     session.auto_tare_on_cup = effective_auto_tare_on_cup
+    session.smart_flush_filter = effective_smart_flush_filter
     session.timer_start_on_first_drop = effective_first_drop
     if effective_first_drop_threshold is not None:
         try:
@@ -272,6 +274,7 @@ async def run_daemon(
                 "auto_compatible_mode": session.auto_compatible_mode,
                 "tap_gestures_enabled": session.tap_gestures_enabled,
                 "auto_tare_on_cup": session.auto_tare_on_cup,
+                "cup_present": session.cup_present,
                 "last_tap_event": dict(session.last_tap_event) if session.last_tap_event is not None else None,
                 "ultra": {
                     "body_color_code": session.bookoo_ultra_body_color,
@@ -306,6 +309,7 @@ async def run_daemon(
                 "brew_by_time_from_first_drop": session.brew_by_time_from_first_drop,
                 "brew_by_time_active": session.brew_by_time_active,
                 "brew_by_time": bbt_ref,
+                "smart_flush_filter": session.smart_flush_filter,
                 "ble_debug": session.ble_debug,
                 "pairing_remaining_s": session.pairing_remaining_sec(),
             },
@@ -386,6 +390,15 @@ async def run_daemon(
             "ENABLED" if session.auto_tare_on_cup else "DISABLED",
         )
         return session.auto_tare_on_cup
+
+    async def _set_smart_flush_filter(enabled: bool) -> bool:
+        session.smart_flush_filter = bool(enabled)
+        _update_state(state_file, {"smart_flush_filter": session.smart_flush_filter})
+        log.info(
+            "Smart Flush Filter (Experimental): %s",
+            "ENABLED" if session.smart_flush_filter else "DISABLED",
+        )
+        return session.smart_flush_filter
 
     async def _set_timer_start_on_first_drop(enabled: bool) -> bool:
         session.timer_start_on_first_drop = enabled
@@ -494,6 +507,7 @@ async def run_daemon(
             set_auto_compatible_mode=_set_auto_compatible_mode,
             set_tap_gestures_enabled=_set_tap_gestures_enabled,
             set_auto_tare_on_cup=_set_auto_tare_on_cup,
+            set_smart_flush_filter=_set_smart_flush_filter,
             set_bookoo_ultra_weight_limit=bookoo_client.send_ultra_weight_limit,
             set_bookoo_ultra_body_color=bookoo_client.send_ultra_body_color,
             set_bookoo_ultra_auto_stop=bookoo_client.send_ultra_auto_stop,

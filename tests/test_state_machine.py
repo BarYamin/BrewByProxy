@@ -1107,3 +1107,117 @@ def test_skip_redundant_bookoo_tare_when_already_zeroed_and_stable(tmp_path) -> 
     session.on_mini_write(start_frame)
     hold_tare = session.on_mini_write(tare_frame)
     assert hold_tare.send_bookoo_tare is True
+
+
+def test_cup_presence_and_smart_flush_filter_scenarios(tmp_path) -> None:
+    from brewbyproxy.shot_tracker import ShotTracker
+
+    now = [100.0]
+    tracker = ShotTracker(shots_file=tmp_path / "shots.json", clock=lambda: now[0])
+    session = BridgeSession(clock=lambda: now[0], shot_tracker=tracker)
+    session.on_mini_subscribed()
+    session.on_mini_write(acaia.encode_frame(acaia.MSG_IDENTIFY, b"---------------"))
+    session.on_mini_write(acaia.encode_frame(acaia.MSG_EXTENDED, b"\x02\x00\x02"))
+    session.on_mini_write(acaia.encode_frame(acaia.MSG_EVENT, b"\x09\x00\x01\x01\x02\x02\x05\x03\x04"))
+
+    start_frame = acaia.encode_frame(acaia.MSG_EXTENDED, b"\x00\x00\x00")
+    stop_frame = acaia.encode_frame(acaia.MSG_EXTENDED, b"\x00\x00\x01")
+    tare_frame = acaia.encode_frame(acaia.MSG_TARE, b"\x00")
+
+    def sample(dt: float, grams: float, flow: float = 0.0) -> None:
+        now[0] += dt
+        session.update_bookoo_measurement(bookoo.BookooMeasurement(grams, 0, 90, flow))
+
+    # Default toggle is OFF (opt-in experimental in Labs)
+    assert session.smart_flush_filter is False
+    assert session.cup_present is False
+
+    # 1. Pre-brew flush at 0.0 g -> cup_present stays False, backend still tracks and short-circuits
+    for _ in range(4):
+        sample(0.1, 0.0)
+    assert session.cup_present is False
+    session.on_mini_write(start_frame)
+    snap = tracker.active_shot_snapshot()
+    assert snap is not None
+    assert snap["cup_present"] is False
+    assert snap["first_drop_s"] is None
+    sample(1.5, 0.0)
+    session.on_mini_write(stop_frame)
+    assert tracker.active_shot_snapshot() is None
+
+    # 2. Place cup (+150 g) with auto-tare ON -> cup_present latches True and survives auto-tare to 0.0 g
+    now[0] += 4.0
+    for _ in range(4):
+        sample(0.1, 0.0)
+    for _ in range(12):
+        sample(0.1, 150.0)
+    assert session.consume_auto_tare() is True
+    assert session.cup_present is True
+    for _ in range(5):
+        sample(0.1, 0.0)
+    assert session.cup_present is True
+
+    # Real shot with tared cup -> active_shot.cup_present is True immediately at t=0
+    session.on_mini_write(start_frame)
+    session.on_mini_write(tare_frame)
+    snap = tracker.active_shot_snapshot()
+    assert snap is not None and snap["cup_present"] is True
+    sample(0.1, 0.0)
+    sample(3.0, 0.5, 0.5)
+    sample(10.0, 20.0, 1.8)
+    sample(10.0, 36.0, 1.6)
+    session.on_mini_write(stop_frame)
+    sample(4.5, 36.5, 0.0)
+    assert tracker.last_shot is not None
+    assert tracker.last_shot.final_weight_g == pytest.approx(36.5, abs=0.1)
+
+    # 3. Lift cup after shot -> scale drops to -150 g -> cup_present clears immediately
+    sample(0.1, -150.0)
+    sample(0.1, -150.0)
+    assert session.cup_present is False
+
+    # Post-brew flush (even with Linea Mini TARE zeroing -150 g -> 0.0 g) keeps cup_present False
+    session.on_mini_write(start_frame)
+    session.on_mini_write(tare_frame)
+    snap = tracker.active_shot_snapshot()
+    assert snap is not None and snap["cup_present"] is False
+    sample(0.5, 0.0)
+    sample(1.0, 0.0)
+    session.on_mini_write(stop_frame)
+    assert tracker.active_shot_snapshot() is None
+    assert session.cup_present is False
+
+    # 4. Untared cup placed then removed before auto-tare -> cup_present returns to False
+    session.auto_tare_on_cup = False
+    now[0] += 5.0
+    for _ in range(4):
+        sample(0.1, 140.0)
+    assert session.cup_present is True
+    for _ in range(4):
+        sample(0.1, 0.0)
+    assert session.cup_present is False
+
+    # 5. Untared cup placed + immediate brew (no auto-tare) -> cup_present True at valve open & preserved across LM TARE
+    sample(0.1, 160.0)
+    session.on_mini_write(start_frame)
+    snap = tracker.active_shot_snapshot()
+    assert snap is not None and snap["cup_present"] is True
+    session.on_mini_write(tare_frame)
+    sample(0.2, 0.0)
+    assert session.cup_present is True
+    session.on_mini_write(stop_frame)
+
+    # 6. Edge-case brew: scale booted with cup already on it at 0.0 g (cup_present=False)
+    # Backend still records from t=0 and populates first_drop_s for seamless live UI fallback
+    session.mark_bookoo_disconnected()
+    assert session.cup_present is False
+    for _ in range(3):
+        sample(0.1, 0.0)
+    session.on_mini_write(start_frame)
+    snap0 = tracker.active_shot_snapshot()
+    assert snap0 is not None and snap0["cup_present"] is False and snap0["first_drop_s"] is None
+    sample(0.1, 0.0)
+    sample(3.4, 0.4, 0.6)
+    snap1 = tracker.active_shot_snapshot()
+    assert snap1 is not None and snap1["first_drop_s"] is not None and len(snap1["curve"]) >= 2
+    session.on_mini_write(stop_frame)

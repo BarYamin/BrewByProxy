@@ -109,6 +109,17 @@ async function toggleAutoTareOnCup(enabled) {
   poll();
 }
 
+async function toggleSmartFlushFilter(enabled) {
+  const r = await fetch('/api/config', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ smart_flush_filter: !!enabled })
+  });
+  const d = await r.json();
+  toast(d.smart_flush_filter ? 'Smart Flush Filter (Experimental) ON' : 'Smart Flush Filter OFF');
+  poll();
+}
+
 async function switchBookooMode(modeVal) {
   const r = await fetch('/api/bookoo/mode/switch', {
     method: 'POST',

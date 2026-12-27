@@ -249,7 +249,13 @@ function connStripState(d) {
   const batt = level === null ? '' : (level < 10 ? 'crit' : (level < 20 ? 'low' : ''));
   const lmState = mini.connected ? 'ok' : ((mini.advertising || mini.client_subscribed) ? 'wait' : 'off');
   const shot = d.active_shot;
-  const brewing = lmState === 'ok' && !!((shot && shot.state === 'brewing') || mini.timer_running);
+  const filterOn = !!mini.smart_flush_filter;
+  const shotLive = !!(
+    shot
+    && shot.state === 'brewing'
+    && (!filterOn || shot.cup_present || (shot.first_drop_s !== null && shot.first_drop_s !== undefined))
+  );
+  const brewing = lmState === 'ok' && (shotLive || (filterOn ? !!mini.brew_by_time_active : !!mini.timer_running));
   const bkTip = {
     ok: batt === 'crit' ? `Charge the ${_scaleBrand} now – ${level}%`
       : (batt === 'low' ? `Charge the ${_scaleBrand} soon – ${level}%`
@@ -330,6 +336,24 @@ async function poll() {
   } catch (e) {}
 }
 
+function isLiveShotVisible(d) {
+  const shot = d && d.active_shot;
+  if (!shot || (shot.state !== 'brewing' && shot.state !== 'settling')) return false;
+  if (!(d.mini && d.mini.smart_flush_filter)) return true;
+  return !!(
+    shot.cup_present
+    || (shot.first_drop_s !== null && shot.first_drop_s !== undefined)
+    || shot.state === 'settling'
+  );
+}
+
+function isBrewProgressVisible(d) {
+  if (isLiveShotVisible(d)) return true;
+  const mini = (d && d.mini) || {};
+  if (!mini.smart_flush_filter) return !!mini.timer_running;
+  return !!mini.brew_by_time_active;
+}
+
 function applyStatus(d) {
   try {
     syncUptime(d.version, d.uptime_s);
@@ -351,10 +375,7 @@ function applyStatus(d) {
 
     // Live target-dose progress bar (shown only during active brewing / settling)
     const doseWrap = document.getElementById('doseBarWrap');
-    const inActiveBrew = !!(
-      (d.active_shot && (d.active_shot.state === 'brewing' || d.active_shot.state === 'settling'))
-      || (d.mini && d.mini.timer_running)
-    );
+    const inActiveBrew = isBrewProgressVisible(d);
     const targetDose = (d.active_shot && d.active_shot.target_dose_g) || d.mini.target_dose_g;
     if (doseWrap && inActiveBrew && d.mini.connected && targetDose && Number(targetDose) > 0) {
       const tgt = Number(targetDose);
@@ -569,8 +590,10 @@ function applyStatus(d) {
     const bbtChk = document.getElementById('bbtEnableCheck');
     bbtChk.disabled = !bbtReady;
     bbtChk.checked = bbtReady && !!d.mini.brew_by_time_enabled;
+    const sffChk = document.getElementById('smartFlushFilterCheck');
+    if (sffChk) sffChk.checked = !!d.mini.smart_flush_filter;
     const labsTabDot = document.getElementById('labsTabDot');
-    if (labsTabDot) labsTabDot.classList.toggle('show', bbtReady && !!d.mini.brew_by_time_enabled);
+    if (labsTabDot) labsTabDot.classList.toggle('show', (bbtReady && !!d.mini.brew_by_time_enabled) || !!d.mini.smart_flush_filter);
     const doseTxt = (d.mini.target_dose_g !== null && d.mini.target_dose_g !== undefined)
       ? `(active Dose ${Number(d.mini.target_dose_g).toFixed(1)}g)`
       : (d.mini.connected ? "(select Dose 1 or 2 — Continuous won't auto-stop)" : '');
@@ -662,7 +685,7 @@ function applyStatus(d) {
     }
     syncConnStrip(d);
     _activeBrewLive = !!(d.active_shot || (d.mini && d.mini.timer_running));
-    if (d.active_shot && (d.active_shot.state === 'brewing' || d.active_shot.state === 'settling')) {
+    if (isLiveShotVisible(d)) {
       renderLiveExtraction(d.active_shot);
     } else {
       const exitedLive = _liveRenderMode;

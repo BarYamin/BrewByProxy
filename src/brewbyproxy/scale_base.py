@@ -312,19 +312,25 @@ class BaseScaleClient:
         queued = self._enqueue("TARE", payload, 0.0)
         if queued:
             self._last_tare_tx_at = ts
+            self._session.note_bridge_tare()
         return queued
 
     async def send_tare_and_start(self) -> bool:
         combined = self._encode_tare_and_start()
         if combined is not None:
-            return self._enqueue("TARE_START", combined, 0.0)
+            queued = self._enqueue("TARE_START", combined, 0.0)
+            if queued:
+                self._session.note_bridge_tare()
+            return queued
         tare_pl = self._encode_tare()
         start_pl = self._encode_timer(acaia.TimerAction.START)
         if tare_pl is None:
             return False
         ok = self._enqueue("TARE", tare_pl, 0.0)
-        if ok and start_pl is not None:
-            self._enqueue("TIMER_START", start_pl, 0.0)
+        if ok:
+            self._session.note_bridge_tare()
+            if start_pl is not None:
+                self._enqueue("TIMER_START", start_pl, 0.0)
         return ok
 
     def _observe_scale_timer(self, timer_ms: int, now: Optional[float] = None) -> None:

@@ -792,6 +792,7 @@ class ShotTracker:
         self._threshold_g: float = DEFAULT_FIRST_DROP_THRESHOLD_G
         self._active_brew_mode: str = "bbw"
         self._active_target_dose_g: Optional[float] = None
+        self._cup_present: bool = False
         self._saw_zero: bool = False
         self._first_drop_s: Optional[float] = None
         self._valve_closed_mono: float = 0.0
@@ -849,6 +850,7 @@ class ShotTracker:
             "peak_flow_gps": round(self._peak_flow_gps, 2),
             "target_dose_g": self._active_target_dose_g,
             "brew_mode": self._active_brew_mode,
+            "cup_present": self._cup_present,
             "curve": curve,
         }
 
@@ -927,6 +929,7 @@ class ShotTracker:
         *,
         brew_mode: str = "bbw",
         target_dose_g: Optional[float] = None,
+        cup_present: bool = False,
     ) -> None:
         """Called when Linea Mini opens brew valve (TIMER_START)."""
         if self._state == "brewing":
@@ -942,6 +945,7 @@ class ShotTracker:
         self._threshold_g = max(0.1, min(2.0, float(first_drop_threshold_g)))
         self._active_brew_mode = "bbt" if brew_mode == "bbt" else "bbw"
         self._active_target_dose_g = round(float(target_dose_g), 1) if target_dose_g is not None else None
+        self._cup_present = bool(cup_present)
         self._saw_zero = False
         self._first_drop_s = None
         self._valve_closed_mono = 0.0

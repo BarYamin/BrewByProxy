@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Smart Flush Filter (Experimental, Labs tab):** Optional cup-presence & 1st-drop live-view heuristic (`smart_flush_filter`, default OFF) that tracks cup placement/taring/removal (`cup_present`) and defers switching the Web Portal's Live Extraction card, dose progress bar, and brewing icon during pre-brew or post-brew flushes until either a cup is detected (`>= 35 g`) or 1st drop lands. Backend `ShotTracker` always records from `t = 0.0 s` so zero shots or extraction curves are ever missed.
+
+### Fixed
+- **Stuck `Live · Brewing` card after empty flush (`portal_core.js`):** Fixed a `ReferenceError` when exiting live extraction mode (`loadShots(true)` -> `renderSelectedShot()` / `fetchShotHistory()`) that left the shot card stuck on `Live · Brewing` after a post-brew flush when `last_shot.id` had not changed.
+
 ## [2.0.1] - 2026-12-27
 
 ### Fixed

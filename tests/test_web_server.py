@@ -1179,3 +1179,108 @@ def test_portal_exits_live_mode_cleanly_after_empty_flush() -> None:
     assert "const exitedLive = _liveRenderMode;" in PORTAL_HTML
     assert "renderSelectedShot();" in PORTAL_HTML
     assert "fetchShotHistory();" in PORTAL_HTML
+
+
+@pytest.mark.asyncio
+async def test_smart_flush_filter_config_sse_and_js_visibility() -> None:
+    import json
+    import shutil
+    import subprocess
+    from brewbyproxy import web_server as ws
+
+    assert 'id="smartFlushFilterCheck"' in ws.PORTAL_HTML
+    assert "toggleSmartFlushFilter(" in ws.PORTAL_HTML
+    assert "function isLiveShotVisible(d)" in ws.PORTAL_HTML
+    assert "function isBrewProgressVisible(d)" in ws.PORTAL_HTML
+
+    toggled: list[bool] = []
+
+    async def fake_set_sff(enabled: bool) -> bool:
+        toggled.append(enabled)
+        return enabled
+
+    server = ws.WebPortalServer(
+        callbacks=ws.PortalCallbacks(
+            get_status=lambda: {"bookoo": {}, "mini": {}, "logs": []},
+            scan_bookoo=lambda: None,  # type: ignore[arg-type]
+            bind_bookoo=lambda _a, _n: None,  # type: ignore[arg-type]
+            forget_bookoo=lambda: None,  # type: ignore[arg-type]
+            tare_bookoo=lambda: None,  # type: ignore[arg-type]
+            set_advertise_name=lambda n: n,  # type: ignore[arg-type]
+            set_keepalive_when_off=lambda v: v,  # type: ignore[arg-type]
+            start_pairing=lambda: 180,  # type: ignore[arg-type]
+            stop_pairing=lambda: None,  # type: ignore[arg-type]
+            clear_logs=lambda: None,
+            set_smart_flush_filter=fake_set_sff,
+        )
+    )
+    status, _ct, raw = await server._dispatch(
+        "POST", "/api/config", json.dumps({"smart_flush_filter": True}).encode("utf-8")
+    )
+    assert status == "200 OK"
+    assert json.loads(raw.decode("utf-8"))["smart_flush_filter"] is True
+    assert toggled == [True]
+
+    base = {
+        "bookoo": {"cup_present": False},
+        "mini": {"smart_flush_filter": False},
+        "active_shot": {"state": "brewing", "elapsed_s": 1.0, "cup_present": False, "first_drop_s": None, "curve": []},
+    }
+    k0 = ws.WebPortalServer._event_change_key(base)
+    for patch in (
+        {"bookoo": {"cup_present": True}},
+        {"mini": {"smart_flush_filter": True}},
+        {"active_shot": {**base["active_shot"], "cup_present": True}},
+        {"active_shot": {**base["active_shot"], "first_drop_s": 3.4}},
+    ):
+        cand = {**base, **patch}
+        assert ws.WebPortalServer._event_change_key(cand) != k0
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node not installed")
+    core = (ws._STATIC_DIR / "portal_core.js").read_text(encoding="utf-8")
+    helpers = core[core.index("function isLiveShotVisible(d) {"):core.index("function applyStatus(d) {")]
+    conn_fn = core[core.index("function connStripState(d) {"):core.index("function syncConnStrip(d) {")]
+    cases = {
+        "filter_off_flush": {
+            "bookoo": {"connected": True, "fresh": True, "battery": 80},
+            "mini": {"connected": True, "timer_running": True, "smart_flush_filter": False},
+            "active_shot": {"state": "brewing", "cup_present": False, "first_drop_s": None},
+        },
+        "filter_on_flush": {
+            "bookoo": {"connected": True, "fresh": True, "battery": 80},
+            "mini": {"connected": True, "timer_running": True, "smart_flush_filter": True},
+            "active_shot": {"state": "brewing", "cup_present": False, "first_drop_s": None},
+        },
+        "filter_on_cup": {
+            "bookoo": {"connected": True, "fresh": True, "battery": 80},
+            "mini": {"connected": True, "timer_running": True, "smart_flush_filter": True},
+            "active_shot": {"state": "brewing", "cup_present": True, "first_drop_s": None},
+        },
+        "filter_on_first_drop": {
+            "bookoo": {"connected": True, "fresh": True, "battery": 80},
+            "mini": {"connected": True, "timer_running": True, "smart_flush_filter": True},
+            "active_shot": {"state": "brewing", "cup_present": False, "first_drop_s": 3.5},
+        },
+        "filter_on_offline_bbt": {
+            "bookoo": {"connected": False, "fresh": False, "battery": 80},
+            "mini": {"connected": True, "timer_running": True, "smart_flush_filter": True, "brew_by_time_active": True},
+            "active_shot": None,
+        },
+    }
+    script = (
+        f"let _scaleBrand='BOOKOO';\n{conn_fn}\n{helpers}\n"
+        f"const c={json.dumps(cases)};\n"
+        "const out={}; for (const [k,v] of Object.entries(c)) {"
+        " out[k]={live:isLiveShotVisible(v), prog:isBrewProgressVisible(v), strip:connStripState(v).brewing};"
+        "}\nconsole.log(JSON.stringify(out));"
+    )
+    proc = subprocess.run([node, "-e", script], text=True, capture_output=True)
+    assert proc.returncode == 0, proc.stderr
+    res = json.loads(proc.stdout)
+    assert res["filter_off_flush"] == {"live": True, "prog": True, "strip": True}
+    assert res["filter_on_flush"] == {"live": False, "prog": False, "strip": False}
+    assert res["filter_on_cup"] == {"live": True, "prog": True, "strip": True}
+    assert res["filter_on_first_drop"] == {"live": True, "prog": True, "strip": True}
+    assert res["filter_on_offline_bbt"] == {"live": False, "prog": True, "strip": True}

@@ -44,6 +44,12 @@ MIN_FIRST_DROP_THRESHOLD_G = 0.1
 MAX_FIRST_DROP_THRESHOLD_G = 2.0
 DEFAULT_BATTERY_PERCENT = 95
 TAP_POST_ACTIVITY_GUARD_SEC = 3.0
+CUP_PRESENT_MIN_G = 35.0
+CUP_REMOVED_NEG_G = -20.0
+CUP_ZERO_BAND_G = 5.0
+CUP_CONFIRM_SAMPLES = 3
+CUP_REMOVE_CONFIRM_SAMPLES = 2
+CUP_BRIDGE_TARE_WINDOW_SEC = 2.5
 
 
 @dataclass
@@ -115,6 +121,12 @@ class BridgeSession:
         self.auto_compatible_mode = True
         self.tap_gestures_enabled = True
         self.auto_tare_on_cup = True
+        self.smart_flush_filter = False
+        self.cup_present = False
+        self._cup_tared = False
+        self._cup_pos_streak = 0
+        self._cup_neg_streak = 0
+        self._cup_zero_streak = 0
         self._tap_detector = PlatterTapDetector(clock=clock)
         self._cup_tare_detector = CupAutoTareDetector(clock=clock)
         self._tap_event_seq = 0
@@ -271,6 +283,56 @@ class BridgeSession:
         self._pending_auto_tare = False
         return True
 
+    def note_bridge_tare(self) -> None:
+        """Records a bridge-initiated TARE so the resulting drop to 0g preserves cup_present."""
+        now = self._clock()
+        self._last_tare_at = now
+        if self.cup_present or (self.is_weight_fresh() and self.weight_grams >= CUP_PRESENT_MIN_G):
+            self.cup_present = True
+            self._cup_tared = True
+        self._cup_pos_streak = 0
+        self._cup_neg_streak = 0
+        self._cup_zero_streak = 0
+
+    def _update_cup_presence(self, raw_grams: float, now: float) -> None:
+        """Tracks whether a cup/glass (>= 35g) is currently sitting on the scale platter."""
+        if raw_grams <= CUP_REMOVED_NEG_G:
+            self._cup_neg_streak += 1
+            self._cup_pos_streak = 0
+            self._cup_zero_streak = 0
+            if self._cup_neg_streak >= CUP_REMOVE_CONFIRM_SAMPLES:
+                self.cup_present = False
+                self._cup_tared = False
+            return
+
+        if self.valve_is_open or (self.shot_tracker is not None and self.shot_tracker.is_active):
+            self._cup_neg_streak = 0
+            return
+
+        in_bridge_tare = self._last_tare_at > 0.0 and 0.0 <= (now - self._last_tare_at) <= CUP_BRIDGE_TARE_WINDOW_SEC
+
+        if raw_grams >= CUP_PRESENT_MIN_G:
+            self._cup_pos_streak += 1
+            self._cup_neg_streak = 0
+            self._cup_zero_streak = 0
+            if self._cup_pos_streak >= CUP_CONFIRM_SAMPLES:
+                if not self.cup_present:
+                    self.cup_present = True
+                    self._cup_tared = False
+        elif abs(raw_grams) <= CUP_ZERO_BAND_G:
+            self._cup_zero_streak += 1
+            self._cup_pos_streak = 0
+            self._cup_neg_streak = 0
+            if self.cup_present:
+                if in_bridge_tare:
+                    self._cup_tared = True
+                elif not self._cup_tared and self._cup_zero_streak >= CUP_CONFIRM_SAMPLES:
+                    self.cup_present = False
+        else:
+            self._cup_pos_streak = 0
+            self._cup_neg_streak = 0
+            self._cup_zero_streak = 0
+
     def _is_platter_activity_suppressed(self, now: float) -> bool:
         if (
             self.valve_is_open
@@ -329,6 +391,7 @@ class BridgeSession:
         if m.flow_smoothing is not None:
             self.flow_smoothing = m.flow_smoothing
         self._last_sample_at = now
+        self._update_cup_presence(m.grams, now)
         if self.shot_tracker is not None:
             self.shot_tracker.on_sample(m.grams, m.flow_gps or 0.0)
             if self._bbt_synth.active and self.shot_tracker.first_drop_detected:
@@ -381,6 +444,8 @@ class BridgeSession:
         if cup_evt is not None:
             self._pending_auto_tare = True
             self._last_tare_at = now
+            self.cup_present = True
+            self._cup_tared = True
             self._tap_detector.reset()
             log.info(
                 "Auto-tare: glass settled (+%.1fg, scale=%.1fg) -> sending TARE to BOOKOO",
@@ -508,6 +573,11 @@ class BridgeSession:
         self._last_ready_mode = None
         self._pending_tap_chime = False
         self._pending_auto_tare = False
+        self.cup_present = False
+        self._cup_tared = False
+        self._cup_pos_streak = 0
+        self._cup_neg_streak = 0
+        self._cup_zero_streak = 0
         self._tap_detector.reset()
         self._cup_tare_detector.reset()
         if self.shot_tracker is not None:
@@ -648,6 +718,9 @@ class BridgeSession:
                     and abs(self.weight_grams) <= ALREADY_TARED_THRESHOLD_G
                 )
                 self._last_tare_at = now
+                if self.cup_present or (self.is_weight_fresh() and self.weight_grams >= CUP_PRESENT_MIN_G):
+                    self.cup_present = True
+                    self._cup_tared = True
                 self._tap_detector.reset()
                 self._cup_tare_detector.reset()
                 if self._valve_open_at is not None:
@@ -730,10 +803,14 @@ class BridgeSession:
                                     self._bbt_synth.cut_flow_gps,
                                 )
                     if self.shot_tracker is not None and self.is_weight_fresh():
+                        cup_on_platter = self.cup_present or self.weight_grams >= CUP_PRESENT_MIN_G
+                        if cup_on_platter:
+                            self.cup_present = True
                         self.shot_tracker.on_valve_open(
                             self.first_drop_threshold_g,
                             brew_mode="bbt" if use_bbt else "bbw",
                             target_dose_g=self.target_dose_g,
+                            cup_present=cup_on_platter,
                         )
                 elif cmd.action == acaia.TimerAction.STOP:
                     if (
