@@ -253,6 +253,13 @@
   }
   .tab-dot.show { display: inline-block; }
   .tab-dot.cyan { background: var(--cyan); }
+  .tab-dot.show + .tab-new-dot { display: none; }
+  .new-pill {
+    display: inline-block; margin-left: 5px; padding: 1px 6px; border-radius: 999px;
+    font-size: 0.64rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+    background: rgba(79, 195, 247, 0.16); border: 1px solid rgba(79, 195, 247, 0.55);
+    color: var(--cyan); vertical-align: middle;
+  }
   .tab-panel { display: none; }
   .tab-panel.active { display: block; }
   .quick-link {

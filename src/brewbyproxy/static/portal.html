@@ -66,11 +66,11 @@
   </div>
 
   <nav class="tabs" role="tablist" aria-label="Bridge sections">
-    <button class="tab-btn active" role="tab" aria-selected="true" data-tab="live" onclick="switchTab('live')">Live</button>
-    <button class="tab-btn" role="tab" aria-selected="false" data-tab="scale" onclick="switchTab('scale')">Scale<span class="tab-dot" id="scaleTabDot"></span></button>
-    <button class="tab-btn" role="tab" aria-selected="false" data-tab="brew" onclick="switchTab('brew')">Brew</button>
-    <button class="tab-btn" role="tab" aria-selected="false" data-tab="labs" onclick="switchTab('labs')">Labs<span class="tab-dot" id="labsTabDot"></span></button>
-    <button class="tab-btn" role="tab" aria-selected="false" data-tab="system" onclick="switchTab('system')">System<span class="tab-dot cyan" id="sysTabDot"></span></button>
+    <button class="tab-btn active" role="tab" aria-selected="true" data-tab="live" onclick="switchTab('live')">Live<span class="tab-dot cyan tab-new-dot" data-new-dot="live"></span></button>
+    <button class="tab-btn" role="tab" aria-selected="false" data-tab="scale" onclick="switchTab('scale')">Scale<span class="tab-dot" id="scaleTabDot"></span><span class="tab-dot cyan tab-new-dot" data-new-dot="scale"></span></button>
+    <button class="tab-btn" role="tab" aria-selected="false" data-tab="brew" onclick="switchTab('brew')">Brew<span class="tab-dot cyan tab-new-dot" data-new-dot="brew"></span></button>
+    <button class="tab-btn" role="tab" aria-selected="false" data-tab="labs" onclick="switchTab('labs')">Labs<span class="tab-dot cyan tab-new-dot" data-new-dot="labs"></span></button>
+    <button class="tab-btn" role="tab" aria-selected="false" data-tab="system" onclick="switchTab('system')">System<span class="tab-dot cyan" id="sysTabDot"></span><span class="tab-dot cyan tab-new-dot" data-new-dot="system"></span></button>
   </nav>
 
   <section class="tab-panel active" id="tab-live" role="tabpanel">
@@ -340,9 +340,9 @@
         <h2>Scale Labs</h2>
         <span class="badge fast">EXPERIMENTAL</span>
       </div>
-      <label class="toggle-row" style="margin-top:0;padding-top:2px;border-top:none">
+      <label class="toggle-row" id="smartFlushFilterRow" style="margin-top:0;padding-top:2px;border-top:none">
         <input type="checkbox" id="smartFlushFilterCheck" onchange="toggleSmartFlushFilter(this.checked)" />
-        <span>Smart Flush Filter <span class="sub">(defers Live Extraction view &amp; dose bar during flushes until cup detected or 1st drop; backend always records from t=0)</span></span>
+        <span><span class="opt-title">Smart Flush Filter</span> <span class="sub">(defers Live Extraction view &amp; dose bar during flushes until cup detected or 1st drop; backend always records from t=0)</span></span>
       </label>
       <label class="toggle-row">
         <input type="checkbox" id="tapGesturesCheck" onchange="toggleTapGestures(this.checked)" />

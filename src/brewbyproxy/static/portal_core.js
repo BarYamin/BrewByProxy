@@ -30,8 +30,117 @@ async function handleAuthExpired() {
   window.location.reload();
 }
 const VALID_TABS = ['live', 'scale', 'brew', 'labs', 'system'];
+const NEW_FEATURES = [
+  { id: 'smart_flush_filter', tab: 'labs', el: 'smartFlushFilterRow' },
+];
+const SEEN_FEATURES_KEY = 'bk_seen_features';
+const SEEN_VERSION_KEY = 'bk_seen_version';
+const SESS_NEW_FEATURES_KEY = 'bk_session_new_features';
+const SESS_VISITED_TABS_KEY = 'bk_session_visited_tabs';
+let _activeTab = 'live';
+let _sessionNewFeatureIds = [];
+let _sessionVisitedTabs = new Set();
+let _newFeaturesVersion = null;
+
+function _readJsonArray(store, key) {
+  try {
+    const raw = store && store.getItem(key);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return Array.isArray(parsed) ? parsed : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function resolveSessionNewFeatures(features, localStore, sessStore, version, isExistingInstall) {
+  const allIds = features.map(f => f.id);
+  const existingSess = _readJsonArray(sessStore, SESS_NEW_FEATURES_KEY);
+  const seen = _readJsonArray(localStore, SEEN_FEATURES_KEY);
+  let prevVer = null;
+  try { prevVer = localStore && localStore.getItem(SEEN_VERSION_KEY); } catch (_) {}
+
+  // Brand-new setup with no prior browser state and no paired scale: seed silently without NEW badges.
+  if (seen === null && !prevVer && !isExistingInstall) {
+    try {
+      localStore && localStore.setItem(SEEN_FEATURES_KEY, JSON.stringify(allIds));
+      if (version) localStore && localStore.setItem(SEEN_VERSION_KEY, String(version));
+      sessStore && sessStore.setItem(SESS_NEW_FEATURES_KEY, '[]');
+    } catch (_) {}
+    return [];
+  }
+
+  const seenSet = new Set(seen || []);
+  const newlyAdded = allIds.filter(id => !seenSet.has(id));
+  const activeSet = new Set(existingSess || []);
+  newlyAdded.forEach(id => activeSet.add(id));
+  const activeIds = allIds.filter(id => activeSet.has(id));
+
+  if (newlyAdded.length || seen === null || (version && prevVer !== String(version))) {
+    newlyAdded.forEach(id => seenSet.add(id));
+    try {
+      localStore && localStore.setItem(SEEN_FEATURES_KEY, JSON.stringify(Array.from(seenSet)));
+      if (version) localStore && localStore.setItem(SEEN_VERSION_KEY, String(version));
+      sessStore && sessStore.setItem(SESS_NEW_FEATURES_KEY, JSON.stringify(activeIds));
+    } catch (_) {}
+  }
+  return activeIds;
+}
+
+function renderNewFeatureIndicators() {
+  const activeSet = new Set(_sessionNewFeatureIds);
+  const tabHasNew = new Set();
+  NEW_FEATURES.forEach(f => {
+    const isNew = activeSet.has(f.id);
+    if (isNew && !_sessionVisitedTabs.has(f.tab)) tabHasNew.add(f.tab);
+    const row = document.getElementById(f.el);
+    if (!row) return;
+    const host = row.querySelector('.opt-title') || row;
+    let pill = row.querySelector('.new-pill[data-new-id="' + f.id + '"]');
+    if (isNew && !pill) {
+      pill = document.createElement('span');
+      pill.className = 'new-pill';
+      pill.dataset.newId = f.id;
+      pill.textContent = 'NEW';
+      host.insertAdjacentElement('afterend', pill);
+    } else if (!isNew && pill) {
+      pill.remove();
+    }
+  });
+  document.querySelectorAll('[data-new-dot]').forEach(dot => {
+    dot.classList.toggle('show', tabHasNew.has(dot.dataset.newDot));
+  });
+}
+
+function syncNewFeatures(d) {
+  const ver = d && d.version ? String(d.version) : '';
+  if (!ver || _newFeaturesVersion === ver) return;
+  _newFeaturesVersion = ver;
+  const isExistingInstall = !!(
+    (d.bookoo && d.bookoo.bound_mac)
+    || d.last_shot
+    || (function () {
+      try { return !!(localStorage.getItem('bbp_conn_open') || localStorage.getItem('bk_portal_auth_v1')); } catch (_) { return false; }
+    })()
+  );
+  _sessionNewFeatureIds = resolveSessionNewFeatures(
+    NEW_FEATURES,
+    typeof localStorage !== 'undefined' ? localStorage : null,
+    typeof sessionStorage !== 'undefined' ? sessionStorage : null,
+    ver,
+    isExistingInstall
+  );
+  const visited = _readJsonArray(typeof sessionStorage !== 'undefined' ? sessionStorage : null, SESS_VISITED_TABS_KEY) || [];
+  _sessionVisitedTabs = new Set(visited);
+  if (_activeTab) {
+    _sessionVisitedTabs.add(_activeTab);
+    try { sessionStorage.setItem(SESS_VISITED_TABS_KEY, JSON.stringify(Array.from(_sessionVisitedTabs))); } catch (_) {}
+  }
+  renderNewFeatureIndicators();
+}
+
 function switchTab(tabId) {
   const next = VALID_TABS.includes(tabId) ? tabId : 'live';
+  _activeTab = next;
   document.querySelectorAll('.tab-btn').forEach(btn => {
     const active = btn.dataset.tab === next;
     btn.classList.toggle('active', active);
@@ -41,6 +150,11 @@ function switchTab(tabId) {
     panel.classList.toggle('active', panel.id === 'tab-' + next);
   });
   try { sessionStorage.setItem('bk_active_tab', next); } catch (_) {}
+  if (_sessionNewFeatureIds.length) {
+    _sessionVisitedTabs.add(next);
+    try { sessionStorage.setItem(SESS_VISITED_TABS_KEY, JSON.stringify(Array.from(_sessionVisitedTabs))); } catch (_) {}
+    renderNewFeatureIndicators();
+  }
 }
 (function initTab() {
   const hashTab = (window.location.hash || '').replace('#', '');
@@ -357,6 +471,7 @@ function isBrewProgressVisible(d) {
 function applyStatus(d) {
   try {
     syncUptime(d.version, d.uptime_s);
+    syncNewFeatures(d);
     syncAuthUi(!!(d.auth && d.auth.enabled));
     syncScaleDriverUi(d.bookoo);
 
@@ -592,8 +707,6 @@ function applyStatus(d) {
     bbtChk.checked = bbtReady && !!d.mini.brew_by_time_enabled;
     const sffChk = document.getElementById('smartFlushFilterCheck');
     if (sffChk) sffChk.checked = !!d.mini.smart_flush_filter;
-    const labsTabDot = document.getElementById('labsTabDot');
-    if (labsTabDot) labsTabDot.classList.toggle('show', (bbtReady && !!d.mini.brew_by_time_enabled) || !!d.mini.smart_flush_filter);
     const doseTxt = (d.mini.target_dose_g !== null && d.mini.target_dose_g !== undefined)
       ? `(active Dose ${Number(d.mini.target_dose_g).toFixed(1)}g)`
       : (d.mini.connected ? "(select Dose 1 or 2 — Continuous won't auto-stop)" : '');

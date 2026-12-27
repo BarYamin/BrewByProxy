@@ -1284,3 +1284,62 @@ async def test_smart_flush_filter_config_sse_and_js_visibility() -> None:
     assert res["filter_on_cup"] == {"live": True, "prog": True, "strip": True}
     assert res["filter_on_first_drop"] == {"live": True, "prog": True, "strip": True}
     assert res["filter_on_offline_bbt"] == {"live": False, "prog": True, "strip": True}
+
+
+def test_first_session_new_feature_badges_and_no_sticky_labs_dot() -> None:
+    import json
+    import shutil
+    import subprocess
+    from brewbyproxy import web_server as ws
+
+    assert 'id="labsTabDot"' not in ws.PORTAL_HTML
+    assert 'data-new-dot="labs"' in ws.PORTAL_HTML
+    assert 'id="smartFlushFilterRow"' in ws.PORTAL_HTML
+    assert ".new-pill" in ws.PORTAL_HTML
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node not installed")
+    core = (ws._STATIC_DIR / "portal_core.js").read_text(encoding="utf-8")
+    snippet = core[core.index("const SEEN_FEATURES_KEY"):core.index("function renderNewFeatureIndicators()")]
+    script = f"""
+{snippet}
+function mkStore() {{
+  const m = new Map();
+  return {{
+    getItem: k => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => m.set(k, String(v)),
+  }};
+}}
+const f1 = [{{ id: 'smart_flush_filter', tab: 'labs', el: 'smartFlushFilterRow' }}];
+
+// 1. Brand-new install (no prior state, not existing install) -> no NEW badges, seeded silently
+const lsFresh = mkStore(), ssFresh = mkStore();
+const rFresh = resolveSessionNewFeatures(f1, lsFresh, ssFresh, '2.0.2-beta.2', false);
+
+// 2. Existing install upgrading -> shows NEW badge in session 1, persists across reload in session 1,
+//    and disappears in session 2 (new sessionStorage)
+const lsUpg = mkStore(), ssUpg1 = mkStore();
+const rUpg1 = resolveSessionNewFeatures(f1, lsUpg, ssUpg1, '2.0.2-beta.2', true);
+const rUpg1Reload = resolveSessionNewFeatures(f1, lsUpg, ssUpg1, '2.0.2-beta.2', true);
+const ssUpg2 = mkStore();
+const rUpg2 = resolveSessionNewFeatures(f1, lsUpg, ssUpg2, '2.0.2-beta.2', true);
+
+// 3. Future update adds a 2nd feature -> only the new one appears in session 3, cleared in session 4
+const f2 = [...f1, {{ id: 'future_toggle', tab: 'brew', el: 'futureRow' }}];
+const ssUpg3 = mkStore();
+const rUpg3 = resolveSessionNewFeatures(f2, lsUpg, ssUpg3, '2.1.0', true);
+const ssUpg4 = mkStore();
+const rUpg4 = resolveSessionNewFeatures(f2, lsUpg, ssUpg4, '2.1.0', true);
+
+console.log(JSON.stringify({{ rFresh, rUpg1, rUpg1Reload, rUpg2, rUpg3, rUpg4 }}));
+"""
+    proc = subprocess.run([node, "-e", script], text=True, capture_output=True)
+    assert proc.returncode == 0, proc.stderr
+    out = json.loads(proc.stdout)
+    assert out["rFresh"] == []
+    assert out["rUpg1"] == ["smart_flush_filter"]
+    assert out["rUpg1Reload"] == ["smart_flush_filter"]
+    assert out["rUpg2"] == []
+    assert out["rUpg3"] == ["future_toggle"]
+    assert out["rUpg4"] == []

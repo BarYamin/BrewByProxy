@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 - **Smart Flush Filter (Experimental, Labs tab):** Optional cup-presence & 1st-drop live-view heuristic (`smart_flush_filter`, default OFF) that tracks cup placement/taring/removal (`cup_present`) and defers switching the Web Portal's Live Extraction card, dose progress bar, and brewing icon during pre-brew or post-brew flushes until either a cup is detected (`>= 35 g`) or 1st drop lands. Backend `ShotTracker` always records from `t = 0.0 s` so zero shots or extraction curves are ever missed.
+- **First-session "NEW" feature indicators (Web Portal):** Replaces the sticky amber `Labs` tab dot with non-sticky, first-session-only cyan tab dots + inline `NEW` option pills (`localStorage` + `sessionStorage`) whenever a version introduces new toggles or controls. Brand-new installs seed silently; clicking the tab clears its dot immediately and closing the session clears the badge permanently.
 
 ### Fixed
 - **Stuck `Live · Brewing` card after empty flush (`portal_core.js`):** Fixed a `ReferenceError` when exiting live extraction mode (`loadShots(true)` -> `renderSelectedShot()` / `fetchShotHistory()`) that left the shot card stuck on `Live · Brewing` after a post-brew flush when `last_shot.id` had not changed.
