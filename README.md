@@ -38,7 +38,7 @@ Served directly from the Raspberry Pi at **`http://brewbyproxy.local`** (zero cl
 | ![Brew tab](docs/screenshots/portal-brew.png) | ![System tab](docs/screenshots/portal-system.png) |
 
 <details>
-<summary><strong>Labs Tab Preview</strong> (Experimental Brew-by-Time, Platter Gestures &amp; Touch Guard)</summary>
+<summary><strong>Labs Tab Preview</strong> (Experimental Brew-by-Time, Smart Flush Filter, Platter Gestures &amp; Touch Guard)</summary>
 <p align="center">
   <img src="docs/screenshots/portal-labs.png" alt="Labs tab" width="48%" />
 </p>
@@ -57,23 +57,23 @@ Served directly from the Raspberry Pi at **`http://brewbyproxy.local`** (zero cl
 
 ### 5-Tab Web Portal (`http://brewbyproxy.local`)
 Zero external dependencies — served directly from the Pi in a mobile-friendly dark UI with a **compact header connection capsule** (scale battery bar + low-battery alert bolt, Linea Mini brew-drip indicator, and an expandable diagnostics drawer with 1-click **Copy** visible on every tab):
-- **`Live` tab:** Event-driven **10 Hz SSE Extraction Cockpit** (`/api/events?live=1`, pushing every scale reading within milliseconds whenever the scale is connected — while dosing, taring, or brewing) with large weight, flow rate (`g/s`), shot timer, battery %, live **Target Dose progress bar**, point-by-point **Weight & Flow SVG curve** while brewing (`Live · Brewing` → `Live · Settling`), quick **Tare / Tare + Start / Power Off** buttons, and the **Last Shot & Dial-In** interactive card.
+- **`Live` tab:** Event-driven **10 Hz SSE Extraction Cockpit** (`/api/events?live=1`, pushing every scale reading within milliseconds whenever the scale is connected — while dosing, taring, or brewing) with large weight, flow rate (`g/s`), shot timer, battery %, live **Target Dose progress bar**, point-by-point **Weight & Flow SVG curve** placed right above the shot stats grid (`Live · Brewing` → `Live · Settling`), quick **Tare / Tare + Start / Power Off** buttons, and the **Last Shot & Dial-In** interactive card.
 - **`Scale` tab:** **Scan Scales** & pair/forget, **Scale Firmware Update** status (compact green `✓` when up to date, or update banner with release notes from BOOKOO's official Mini & Ultra endpoints), **Release scale (5 min)** (the button names the active scale; temporarily pauses bridge reconnect so the scale's official app can connect, e.g. BOOKOO N for firmware updates), and full `0xFF12` scale controls.
 - **`Brew` tab:** Brew automations, bridge advertised name (`LMZ-BREWBYPROXY`), static MAC readout, **Pairing / Test Mode (3m)**, and Keepalive/Smart Standby toggle.
-- **`Labs` tab:** Dedicated home for experimental features — **Brew-by-Time (BBT)**, **Platter triple-tap gesture**, and **Touch Guard (`0x10`)** on Mini `v1.5.1+`.
-- **`System` tab:** 1-click SHA-256 verified GitHub OTA updates (**Stable** / **Beta**), optional **Portal Access Lock** (salted PBKDF2-SHA256 password protection for shared Wi-Fi), scrubbed JSON **Diagnostics Export**, verbose BLE packet logging toggle, and live scrolling log viewer.
+- **`Labs` tab:** Dedicated home for experimental features — **Brew-by-Time (BBT)**, **Smart Flush Filter**, **Platter triple-tap gesture**, and **Touch Guard (`0x10`)** on Mini `v1.5.1+` — with non-sticky, first-session `NEW` feature badges whenever an update introduces new options.
+- **`System` tab:** 1-click SHA-256 verified GitHub OTA updates (**Stable** / **Beta**) with a collapsible **"What's new"** changelog preview when an update is available, optional **Portal Access Lock** (salted PBKDF2-SHA256 password protection for shared Wi-Fi), scrubbed JSON **Diagnostics Export**, verbose BLE packet logging toggle, and live scrolling log viewer.
 
 ### Shot Tracker & Dial-In Coach
 - Automatically records every real espresso pull (`>= 5 g`), ignoring empty group flushes.
 - Measures **final yield**, **valve-cut weight + drip tail**, **1st-drop time**, **extraction time**, **average & steady peak flow**, **initial first-drop surge**, and **target dose error** (when the Linea Mini reports an active Dose target).
 - Interactive zoomable/hoverable **Weight + Flow SVG curve**, automatic **channeling detection**, and dial-in classification (**Balanced**, **Fast**, **Slow**, **Choked**, **Channeling**).
-- Stores recent shot history on disk with local **date & time timestamps** on every entry and exports all shots to **CSV** (including `initial_surge_gps`, or renders the latest curve at `/api/shots/latest.svg`).
+- Stores recent shot history on disk with local **date & time timestamps** on every entry, exports all shots to **CSV** (including `initial_surge_gps`, or renders the latest curve at `/api/shots/latest.svg`), and optionally pushes every finished shot (including curve) to a companion app or logger via **`SHOT_WEBHOOK_URL`**.
 
 ### Deep BOOKOO Scale Control (`0xFF12`)
 - **BBW Auto-Guard:** Automatically switches your BOOKOO into BBW-compatible **Timing** mode on connect (and ensures Timing mode is enabled in the scale's mode list) so BBW never silently fails because the scale was left in Auto/Weight mode.
 - **Mode Switcher & Visibility Manager:** Read current mode, switch modes remotely, and enable/disable visible modes on both **BOOKOO Mini** and **BOOKOO Ultra**.
 - **Hardware Settings:** Flow smoothing toggle (turn OFF for lowest BBW lag), buzzer volume (`0–5` on Mini, `0–3` on Ultra FW `>= 4.0.0`), auto-standby timeout (`5–30 min`), **power-on press** (`Long press` / `Short press` via `0x27` on Mini `v1.5.1+`), **Touch Guard** (`0x10` on Mini `v1.5.1+`, blocks accidental short-hold mode switch/power-off), and remote power-off (`0x15`, with legacy `0x11` fallback for Mini v1.4.2).
-- **Scale Firmware Update Alerts (Mini & Ultra):** Decodes your scale's `0xFF12` firmware version (persisted across disconnects/reboots), politely checks BOOKOO's official public version endpoints, shows an update banner with English release notes in the **Scale** tab right above **Release BOOKOO (5 min)**, and exposes a native Home Assistant `update` entity.
+- **Scale Firmware Update Alerts (Mini & Ultra):** Decodes your scale's `0xFF12` firmware version (persisted across disconnects/reboots), politely checks BOOKOO's official public version endpoints, shows an update banner with English release notes in the **Scale** tab right above **Release scale (5 min)**, and exposes a native Home Assistant `update` entity.
 - **Fast & Quiet BLE Connection:** Event-driven `BleakScanner` discovery connects the millisecond your scale powers on, suppresses reconnect spam after intentional `0x15` power-off, and sends periodic `0x25` standby keepalives while your Linea Mini is awake and idle.
 - **BOOKOO Ultra Identification & Settings:** Detects Ultra hardware/firmware and exposes weight limit, body color, and auto-stop timing controls.
 
@@ -83,6 +83,7 @@ Zero external dependencies — served directly from the Pi in a mobile-friendly 
 - **Auto Power-Off on Linea Mini Standby:** Automatically powers off supported scales ~5 s after the Linea Mini enters standby (`STOP_STREAM`).
 - **BBW / BBT Ready Chime:** Plays 1 short beep on supported scales when BBW is armed and ready (or 2 beeps when Experimental Brew-by-Time is armed).
 - **Start Scale Timer on 1st Drop:** Optionally holds the scale timer at `0.0 s` until the first drop hits a configurable threshold (`0.1–2.0 g`), instead of starting at valve open.
+- **Experimental Smart Flush Filter (Labs):** Tracks cup placement, taring, and removal so pre-brew and post-brew flushes keep the Web Portal on your Last Shot view until either a cup is detected (`>= 35 g`) or 1st drop lands, while `ShotTracker` still records every real extraction from `t = 0.0 s`.
 - **Experimental Brew-by-Time (BBT):** After recording at least 3 real BBW shots, learns your machine's drip-tail and lead-time profile to stream a reference-shaped synthetic weight curve that closes the Linea Mini valve right at your target brew time (`5–60 s`, counted from valve open or 1st drop) while landing on your active Dose target.
 
 ### Native Home Assistant Integration (HACS)
@@ -208,16 +209,17 @@ Press `Ctrl+C` to exit logs.
 
 ---
 
-## Home Assistant Integration (HACS)
+## Home Assistant Integration (Marketplace / HACS)
 
 This repository includes a native local-push Home Assistant integration (`custom_components/brewbyproxy`) with an interactive Lovelace shot card.
 
-### Install via HACS
-1. In Home Assistant, open **HACS → ⋮ (top-right) → Custom repositories**.
-2. Add `https://github.com/BarYamin/BrewByProxy` with category **Integration**.
-3. Install **BrewByProxy** and **restart Home Assistant**.
-4. Go to **Settings → Devices & Services → Add Integration** → search **BrewByProxy**.
-5. Enter your bridge URL (e.g. `http://brewbyproxy.local` or `http://<PI_IP_ADDRESS>`).
+### Install via Home Assistant Marketplace or HACS
+1. **Home Assistant Marketplace (recommended):** Go to **Settings → Marketplace → ⋮ (top-right) → Add from link**, paste `https://github.com/BarYamin/BrewByProxy`, and click **Add → Install**.
+   - *(Classic HACS: open **HACS → ⋮ → Custom repositories**, add `https://github.com/BarYamin/BrewByProxy` as category **Integration**, and install **BrewByProxy**.)*
+   - *(Optional **Beta channel** in Marketplace: open **Settings → Devices & Services → Marketplace → BrewByProxy**, enable the hidden **`Pre-release`** switch, and turn it **ON** to receive `-beta.N` prereleases alongside stable updates.)*
+2. **Restart Home Assistant**.
+3. Go to **Settings → Devices & Services → Add Integration** → search **BrewByProxy**.
+4. Enter your bridge URL (e.g. `http://brewbyproxy.local` or `http://<PI_IP_ADDRESS>`).
    - **Portal Password (optional):** Leave blank unless you enabled **Portal Access Lock** on the Pi (in which case enter the same password — Home Assistant authenticates via zero-plaintext challenge-response & per-request `BrewByProxy-HMAC` signatures on REST & SSE calls, never sending the password over the network).
    - *(If you enable or change the portal password after already setting up Home Assistant, HA automatically prompts you to re-authenticate — or click **⋮ → Reconfigure** on the **BrewByProxy** integration to update the password in place without losing any entities, history, or dashboard cards.)*
 

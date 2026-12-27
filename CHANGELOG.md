@@ -4,7 +4,7 @@ All notable changes to **BrewByProxy** (formerly `bookoo-lm-pi`) are documented 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.0.2] - 2026-12-27
 
 ### Added
 - **Smart Flush Filter (Experimental, Labs tab):** Optional cup-presence & 1st-drop live-view heuristic (`smart_flush_filter`, default OFF) that tracks cup placement/taring/removal (`cup_present`) and defers switching the Web Portal's Live Extraction card, dose progress bar, and brewing icon during pre-brew or post-brew flushes until either a cup is detected (`>= 35 g`) or 1st drop lands. Backend `ShotTracker` always records from `t = 0.0 s` so zero shots or extraction curves are ever missed.
@@ -17,7 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Scale-agnostic API, auth & branding cleanup (100% backwards-compatible):**
   - Added canonical top-level `"scale"` JSON object in `/api/status` & `/api/events` (retaining `"bookoo"` as a backwards-compatible alias), canonical `/api/scale/*` REST routes (with `/api/bookoo/*` aliases), and `BrewByProxy-HMAC` auth + `brewbyproxy_session` cookie (accepting legacy `Bookoo-HMAC` & `bookoo_session`, with automatic scheme/path negotiation in Home Assistant for older bridges).
   - Cleaned up stray BOOKOO-only copy across `README.md`, `SECURITY.md`, module docstrings, Web Portal pre-load defaults & toasts, Lovelace card picker (`BrewByProxy Shot Curve`), HA device manufacturer (`BrewByProxy`), and generic Python internals (`update_scale_measurement`, `mark_scale_disconnected`, `scale_mac`/`scale_name` in `state.json`).
-- **Home Assistant entity unique IDs (`custom_components/brewbyproxy/`):** Renamed the 14 legacy `bookoo_*` entity unique IDs (`bookoo_connected`, `bookoo_battery`, `bookoo_released`, `bookoo_bbw_compatible`, `bookoo_tare`, `bookoo_tare_start`, `bookoo_shutdown`, `bookoo_buzzer_level`, `bookoo_standby_minutes`, `bookoo_flow_smoothing`, `bookoo_release`, `bookoo_fast_startup`, `bookoo_touch_guard`, `bookoo_scale_mode_select`) to `scale_*`. Existing HA users upgrading the HACS integration should remove stale unavailable `bookoo_*` entities (or remove and re-add the BrewByProxy integration) and update any automations referencing `binary_sensor.*_bookoo_scale_connected` to `binary_sensor.*_scale_connected`.
+- **Home Assistant entity unique IDs (`custom_components/brewbyproxy/`):** Renamed the 14 legacy `bookoo_*` entity unique IDs (`bookoo_connected`, `bookoo_battery`, `bookoo_released`, `bookoo_bbw_compatible`, `bookoo_tare`, `bookoo_tare_start`, `bookoo_shutdown`, `bookoo_buzzer_level`, `bookoo_standby_minutes`, `bookoo_flow_smoothing`, `bookoo_release`, `bookoo_fast_startup`, `bookoo_touch_guard`, `bookoo_scale_mode_select`) to `scale_*`. Existing HA users upgrading via Marketplace/HACS should remove stale unavailable `bookoo_*` entities (or remove and re-add the BrewByProxy integration) and update any automations referencing `binary_sensor.*_bookoo_scale_connected` to `binary_sensor.*_scale_connected`.
+- **Home Assistant Marketplace manifest (`hacs.json`):** Removed the deprecated `render_readme` key for clean Home Assistant Marketplace compatibility.
 
 ### Fixed
 - **Stuck `Live · Brewing` card after empty flush (`portal_core.js`):** Fixed a `ReferenceError` when exiting live extraction mode (`loadShots(true)` -> `renderSelectedShot()` / `fetchShotHistory()`) that left the shot card stuck on `Live · Brewing` after a post-brew flush when `last_shot.id` had not changed.
