@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- **`install-deb.sh` release JSON parsing (#10):** Replaced `printf ... | python3 - <<'PY'` (where the heredoc overrode the piped release JSON on stdin and failed with `JSONDecodeError`) with `python3 -c "${PY_RESOLVER}"` so piped JSON reaches `sys.stdin` cleanly across all channels and versions.
+- **Prevent `btmgmt` startup hang under `systemd` & start Web Portal first (#11):** Run `btmgmt` / `hcitool` subprocesses in `bluez_gatt.py` (and diagnostic probes in `diagnostics.py`) with `stdin=PIPE` kept open until exit and a strict timeout (killing stalled subprocesses and falling back cleanly to BlueZ D-Bus `LEAdvertisement1` on Debian 13 / BlueZ 5.82), and start `WebPortalServer` + mDNS before awaiting `lm_server.start()` in `main.py` so the Web Portal stays reachable even if Bluetooth initialization stalls.
+
 ## [2.0.0] - 2026-12-26
 
 ### Added

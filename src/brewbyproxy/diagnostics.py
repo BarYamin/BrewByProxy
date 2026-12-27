@@ -39,14 +39,24 @@ async def _run_probe_cmd(cmd: list[str], timeout_sec: float = 2.0) -> Optional[s
     try:
         # Provide an open stdin PIPE instead of inheriting systemd's /dev/null:
         # BlueZ `btmgmt` attaches fd 0 to epoll via bt_shell_attach(), which fails
-        # with EPERM on /dev/null and exits with empty output before printing.
+        # with EPERM or hangs on /dev/null. Keep stdin open while reading stdout/stderr
+        # (communicate() would close stdin immediately and risk early EOF).
         proc = await asyncio.create_subprocess_exec(
             *cmd,
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
-        out, err = await asyncio.wait_for(proc.communicate(), timeout=timeout_sec)
+
+        async def _read_and_wait() -> tuple[bytes, bytes]:
+            out_b, err_b = await asyncio.gather(
+                proc.stdout.read() if proc.stdout is not None else asyncio.sleep(0, result=b""),
+                proc.stderr.read() if proc.stderr is not None else asyncio.sleep(0, result=b""),
+            )
+            await proc.wait()
+            return out_b, err_b
+
+        out, err = await asyncio.wait_for(_read_and_wait(), timeout=timeout_sec)
         text = _ANSI_ESCAPE_RE.sub("", (out or err).decode("utf-8", errors="replace")).strip()
         return text[:1500] if text else None
     except Exception:

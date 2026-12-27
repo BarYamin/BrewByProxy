@@ -217,25 +217,66 @@ class LineaMiniBluezServer:
         self._priority_tx_task = asyncio.create_task(self._priority_tx_loop(), name="lm-priority-tx")
         self._adv_sync_task = asyncio.create_task(self._adv_sync_loop(), name="lm-adv-sync")
 
+    MGMT_CMD_TIMEOUT_SEC = 5.0
+
     def _adapter_index(self) -> str:
         tail = self._adapter_path.rsplit("hci", 1)[-1]
         return tail if tail.isdigit() else "0"
 
+    async def _run_mgmt_cmd(
+        self, cmd: list[str], timeout_sec: float | None = None
+    ) -> tuple[int, bytes, bytes]:
+        """Runs a BlueZ CLI helper (btmgmt/hcitool) with an open stdin PIPE and strict timeout.
+
+        Under systemd, fd 0 defaults to /dev/null; BlueZ `btmgmt` attaches fd 0 to epoll via
+        bt_shell_attach(), which fails with EPERM or hangs on /dev/null (e.g. BlueZ 5.82 on
+        Debian 13). Keeping stdin=PIPE open until the child exits avoids both the /dev/null
+        hang and premature EOF from communicate().
+        """
+        timeout = self.MGMT_CMD_TIMEOUT_SEC if timeout_sec is None else float(timeout_sec)
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        try:
+            async def _read_and_wait() -> tuple[bytes, bytes, int]:
+                out_b, err_b = await asyncio.gather(
+                    proc.stdout.read() if proc.stdout is not None else asyncio.sleep(0, result=b""),
+                    proc.stderr.read() if proc.stderr is not None else asyncio.sleep(0, result=b""),
+                )
+                rc = await proc.wait()
+                return out_b, err_b, rc
+
+            out, err, rc = await asyncio.wait_for(_read_and_wait(), timeout=timeout)
+            return rc, out, err
+        except asyncio.TimeoutError:
+            if proc.returncode is None:
+                try:
+                    proc.kill()
+                except ProcessLookupError:
+                    pass
+                try:
+                    await asyncio.wait_for(proc.wait(), timeout=2.0)
+                except Exception:
+                    pass
+            raise
+        finally:
+            if proc.stdin is not None:
+                try:
+                    proc.stdin.close()
+                except Exception:
+                    pass
+
     async def _unregister_mgmt_adv(self) -> None:
         idx = self._adapter_index()
         try:
-            proc = await asyncio.create_subprocess_exec(
-                "btmgmt",
-                "--index",
-                idx,
-                "rm-adv",
-                "1",
-                stdout=asyncio.subprocess.DEVNULL,
-                stderr=asyncio.subprocess.DEVNULL,
-            )
-            await proc.communicate()
+            await self._run_mgmt_cmd(["btmgmt", "--index", idx, "rm-adv", "1"])
         except FileNotFoundError:
             pass
+        except asyncio.TimeoutError:
+            log.warning("btmgmt rm-adv timed out after %.1fs; killed subprocess", self.MGMT_CMD_TIMEOUT_SEC)
         except Exception as exc:
             log.debug("btmgmt rm-adv warning: %s", exc)
         self._mgmt_adv_active = False
@@ -261,21 +302,23 @@ class LineaMiniBluezServer:
             ok = True
             for step_idx, cmd in enumerate(cmds):
                 try:
-                    proc = await asyncio.create_subprocess_exec(
-                        *cmd,
-                        stdout=asyncio.subprocess.PIPE,
-                        stderr=asyncio.subprocess.PIPE,
-                    )
+                    rc, out, err = await self._run_mgmt_cmd(cmd)
                 except FileNotFoundError:
                     log.debug("btmgmt not installed — falling back to BlueZ D-Bus LEAdvertisement1")
                     return False
-                out, err = await proc.communicate()
-                if step_idx > 0 and proc.returncode != 0:
+                except asyncio.TimeoutError:
+                    log.warning(
+                        "btmgmt %s timed out after %.1fs — falling back to BlueZ D-Bus LEAdvertisement1",
+                        cmd[3],
+                        self.MGMT_CMD_TIMEOUT_SEC,
+                    )
+                    return False
+                if step_idx > 0 and rc != 0:
                     log.warning(
                         "btmgmt %s (%s) failed (rc=%s): %s %s",
                         cmd[3],
                         " ".join(flags),
-                        proc.returncode,
+                        rc,
                         out.decode(errors="replace").strip(),
                         err.decode(errors="replace").strip(),
                     )
@@ -286,22 +329,22 @@ class LineaMiniBluezServer:
                 hci_cmd = build_hci_set_adv_data_cmd(idx, adv_bytes, DEFAULT_ADV_TX_POWER_DBM)
                 if hci_cmd is not None:
                     try:
-                        hproc = await asyncio.create_subprocess_exec(
-                            *hci_cmd,
-                            stdout=asyncio.subprocess.PIPE,
-                            stderr=asyncio.subprocess.PIPE,
-                        )
-                        _, herr = await hproc.communicate()
-                        if hproc.returncode == 0:
+                        hrc, _, herr = await self._run_mgmt_cmd(hci_cmd)
+                        if hrc == 0:
                             txp_label = f"TXPower={DEFAULT_ADV_TX_POWER_DBM}dBm"
                         else:
                             log.warning(
                                 "hcitool TXPower override failed (rc=%s): %s",
-                                hproc.returncode,
+                                hrc,
                                 herr.decode(errors="replace").strip(),
                             )
                     except FileNotFoundError:
                         log.debug("hcitool not installed — keeping kernel hardware TX Power")
+                    except asyncio.TimeoutError:
+                        log.warning(
+                            "hcitool TXPower override timed out after %.1fs — keeping kernel hardware TX Power",
+                            self.MGMT_CMD_TIMEOUT_SEC,
+                        )
                     except Exception as exc:
                         log.warning("hcitool TXPower override skipped: %s", exc)
                 self._adv_registered = True

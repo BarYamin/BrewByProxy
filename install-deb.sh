@@ -30,8 +30,7 @@ fi
 echo "==> Checking GitHub Releases (${REPO} · channel=${CHANNEL} · version=${VERSION})..."
 RELEASE_JSON="$(curl -fsSL -H "Accept: application/vnd.github+json" "${API_URL}")"
 
-readarray -t RESOLVED < <(
-  printf '%s' "${RELEASE_JSON}" | python3 - "${REPO}" "${CHANNEL}" <<'PY'
+PY_RESOLVER="$(cat <<'PY'
 import json, re, sys, urllib.parse
 
 repo = sys.argv[1].strip("/")
@@ -88,6 +87,10 @@ if not chosen[3]:
 print(chosen[2])
 print(chosen[3])
 PY
+)"
+
+readarray -t RESOLVED < <(
+  printf '%s' "${RELEASE_JSON}" | python3 -c "${PY_RESOLVER}" "${REPO}" "${CHANNEL}"
 )
 
 DEB_URL="${RESOLVED[0]:-}"

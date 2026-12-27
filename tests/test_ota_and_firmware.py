@@ -796,3 +796,66 @@ async def test_scale_firmware_checker_mini_ultra_etag_and_portal_endpoint() -> N
     resp = json.loads(raw.decode("utf-8"))
     assert resp["latest_version"] == "4.0.5"
     assert resp["update_available"] is True
+
+
+def test_install_deb_sh_resolves_release_urls_from_piped_json() -> None:
+    """Regression test for #10: install-deb.sh must not lose piped RELEASE_JSON to a heredoc."""
+    import json
+    import subprocess
+    from pathlib import Path
+
+    script_text = (Path(__file__).resolve().parents[1] / "install-deb.sh").read_text(encoding="utf-8")
+    start = script_text.index('PY_RESOLVER="$(cat <<\'PY\'')
+    end = script_text.index('DEB_URL="${RESOLVED[0]:-}"')
+    resolver_block = script_text[start:end]
+
+    stable_release = {
+        "draft": False,
+        "published_at": "2026-12-26T20:17:00Z",
+        "assets": [
+            {
+                "name": "brewbyproxy_2.0.0_all.deb",
+                "browser_download_url": "https://github.com/BarYamin/BrewByProxy/releases/download/v2.0.0/brewbyproxy_2.0.0_all.deb",
+            },
+            {
+                "name": "SHA256SUMS.txt",
+                "browser_download_url": "https://github.com/BarYamin/BrewByProxy/releases/download/v2.0.0/SHA256SUMS.txt",
+            },
+        ],
+    }
+    beta_releases = [
+        stable_release,
+        {
+            "draft": False,
+            "published_at": "2026-12-27T07:00:00Z",
+            "assets": [
+                {
+                    "name": "brewbyproxy_2.0.1-beta.1_all.deb",
+                    "browser_download_url": "https://github.com/BarYamin/BrewByProxy/releases/download/v2.0.1-beta.1/brewbyproxy_2.0.1-beta.1_all.deb",
+                },
+                {
+                    "name": "SHA256SUMS.txt",
+                    "browser_download_url": "https://github.com/BarYamin/BrewByProxy/releases/download/v2.0.1-beta.1/SHA256SUMS.txt",
+                },
+            ],
+        },
+    ]
+
+    for channel, payload, expected_deb in (
+        ("stable", stable_release, "brewbyproxy_2.0.0_all.deb"),
+        ("beta", beta_releases, "brewbyproxy_2.0.1-beta.1_all.deb"),
+    ):
+        bash_cmd = (
+            "set -euo pipefail\n"
+            'REPO="BarYamin/BrewByProxy"\n'
+            f'CHANNEL="{channel}"\n'
+            f"RELEASE_JSON={json.dumps(json.dumps(payload))}\n"
+            f"{resolver_block}\n"
+            'printf "%s\\n%s\\n" "${RESOLVED[0]:-}" "${RESOLVED[1]:-}"\n'
+        )
+        proc = subprocess.run(["bash", "-c", bash_cmd], text=True, capture_output=True, check=False)
+        assert proc.returncode == 0, f"{channel} resolver failed:\n{proc.stderr}"
+        lines = proc.stdout.strip().splitlines()
+        assert len(lines) == 2
+        assert lines[0].endswith(f"/{expected_deb}")
+        assert lines[1].endswith("/SHA256SUMS.txt")

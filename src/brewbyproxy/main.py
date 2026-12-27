@@ -544,31 +544,33 @@ async def run_daemon(
             pass
 
     hci_monitor.start()
-    await lm_server.start()
-    bookoo_client.start()
     bound_web_port = await web_server.start()
     mdns_adv: Optional[MdnsAdvertiser] = None
     if bound_web_port:
         mdns_adv = MdnsAdvertiser(port=bound_web_port)
         await mdns_adv.start()
-    ota.start_polling()
-    if scale_caps.firmware_check:
-        scale_fw.start_polling()
-    try:
-        from importlib.metadata import version as _pkg_ver
-        _ble_deps = f"bleak={_pkg_ver('bleak')}, dbus-fast={_pkg_ver('dbus-fast')}"
-    except Exception:
-        _ble_deps = "bleak=?, dbus-fast=?"
-    log.info(
-        "BrewByProxy running (scale=%s/%s, adapter=%s, name=%s, %s)",
-        scale_driver.display_name,
-        scale_driver.scale_type,
-        adapter,
-        lm_server.advertise_name,
-        _ble_deps,
-    )
 
     try:
+        await lm_server.start()
+        web_server.notify_update()
+        bookoo_client.start()
+        ota.start_polling()
+        if scale_caps.firmware_check:
+            scale_fw.start_polling()
+        try:
+            from importlib.metadata import version as _pkg_ver
+            _ble_deps = f"bleak={_pkg_ver('bleak')}, dbus-fast={_pkg_ver('dbus-fast')}"
+        except Exception:
+            _ble_deps = "bleak=?, dbus-fast=?"
+        log.info(
+            "BrewByProxy running (scale=%s/%s, adapter=%s, name=%s, %s)",
+            scale_driver.display_name,
+            scale_driver.scale_type,
+            adapter,
+            lm_server.advertise_name,
+            _ble_deps,
+        )
+
         await stop_event.wait()
     finally:
         log.info("Shutting down BrewByProxy...")

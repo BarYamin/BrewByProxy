@@ -490,3 +490,43 @@ async def test_mdns_advertiser_publishes_http_service_and_host_alias() -> None:
     assert adv3.active is False
     assert bus3.disconnected is True
     assert bus3.calls[0][1:3] == (AVAHI_SERVER_IFACE, "EntryGroupNew")
+
+
+@pytest.mark.asyncio
+async def test_mgmt_cmd_keeps_stdin_open_falls_back_on_timeout_and_web_starts_first() -> None:
+    """Regression test for #11: btmgmt runs with open stdin PIPE + timeout, and web starts before BLE."""
+    import inspect
+    import sys
+    from brewbyproxy import main as main_mod
+    from brewbyproxy.bluez_gatt import LineaMiniBluezServer
+    from brewbyproxy.state_machine import BridgeSession
+
+    srv = LineaMiniBluezServer(BridgeSession(), adapter="hci0")
+
+    # 1. Child process sees an open pipe on stdin (not /dev/null and not prematurely closed EOF)
+    probe_script = (
+        "import os, select, stat, sys\n"
+        "st = os.fstat(0)\n"
+        "assert stat.S_ISFIFO(st.st_mode), f'expected FIFO on stdin, got mode={oct(st.st_mode)}'\n"
+        "r, _, _ = select.select([0], [], [], 0.05)\n"
+        "assert not r, 'stdin should remain open (not EOF) while child runs'\n"
+        "sys.stdout.write('ok-open-pipe\\n')\n"
+    )
+    rc, out, err = await srv._run_mgmt_cmd([sys.executable, "-c", probe_script], timeout_sec=3.0)
+    assert rc == 0, err.decode(errors="replace")
+    assert out.strip() == b"ok-open-pipe"
+
+    # 2. Hung subprocess is killed on timeout and _register_mgmt_adv returns False (D-Bus fallback)
+    with pytest.raises(asyncio.TimeoutError):
+        await srv._run_mgmt_cmd([sys.executable, "-c", "import time; time.sleep(30)"], timeout_sec=0.15)
+
+    async def _always_timeout(cmd: list[str], timeout_sec: float | None = None):
+        raise asyncio.TimeoutError
+
+    srv._run_mgmt_cmd = _always_timeout  # type: ignore[method-assign]
+    assert await srv._register_mgmt_adv() is False
+    await srv._unregister_mgmt_adv()  # must swallow TimeoutError cleanly
+
+    # 3. main.run_daemon starts WebPortalServer before awaiting lm_server.start()
+    src = inspect.getsource(main_mod.run_daemon)
+    assert src.index("await web_server.start()") < src.index("await lm_server.start()")
