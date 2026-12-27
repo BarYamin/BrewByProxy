@@ -15,10 +15,10 @@ from .coordinator import BrewByProxyCoordinator
 
 def _last_tap_event(data: dict[str, Any] | None) -> dict[str, Any] | None:
     d = data or {}
-    bookoo = d.get("scale") or d.get("bookoo")
-    if not isinstance(bookoo, dict):
+    scale = d.get("scale") or d.get("bookoo")
+    if not isinstance(scale, dict):
         return None
-    evt = bookoo.get("last_tap_event")
+    evt = scale.get("last_tap_event")
     return evt if isinstance(evt, dict) else None
 
 
@@ -43,11 +43,11 @@ async def async_setup_entry(
 ) -> None:
     """Set up BrewByProxy event entities."""
     coordinator = entry.runtime_data
-    async_add_entities([BookooScaleTapEvent(coordinator, entry)])
+    async_add_entities([BrewByProxyScaleTapEvent(coordinator, entry)])
 
 
-class BookooScaleTapEvent(CoordinatorEntity[BrewByProxyCoordinator], EventEntity):
-    """Fires when an intentional platter tap gesture (e.g. triple_tap) is detected on the BOOKOO scale."""
+class BrewByProxyScaleTapEvent(CoordinatorEntity[BrewByProxyCoordinator], EventEntity):
+    """Fires when an intentional platter tap gesture (e.g. triple_tap) is detected on the scale."""
 
     _attr_has_entity_name = True
     _attr_name = "Scale tap"

@@ -12,59 +12,59 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import BrewByProxyConfigEntry
 from .const import (
-    BOOKOO_SHUTDOWN_PATH,
-    BOOKOO_TARE_PATH,
-    BOOKOO_TARE_START_PATH,
+    SCALE_SHUTDOWN_PATH,
+    SCALE_TARE_PATH,
+    SCALE_TARE_START_PATH,
 )
 from .coordinator import BrewByProxyCoordinator
 
 
 @dataclass(frozen=True, kw_only=True)
-class BookooButtonDescription(ButtonEntityDescription):
+class BrewByProxyButtonDescription(ButtonEntityDescription):
     """Describes a BrewByProxy button entity."""
 
     endpoint_path: str
     capability: str | None = None
 
 
-BUTTON_DESCRIPTIONS: tuple[BookooButtonDescription, ...] = (
-    BookooButtonDescription(
+BUTTON_DESCRIPTIONS: tuple[BrewByProxyButtonDescription, ...] = (
+    BrewByProxyButtonDescription(
         key="bookoo_tare",
         translation_key="bookoo_tare",
         name="Tare scale",
         icon="mdi:scale-balance",
-        endpoint_path=BOOKOO_TARE_PATH,
+        endpoint_path=SCALE_TARE_PATH,
         capability="tare",
     ),
-    BookooButtonDescription(
+    BrewByProxyButtonDescription(
         key="bookoo_tare_start",
         translation_key="bookoo_tare_start",
         name="Tare & start timer",
         icon="mdi:timer-play-outline",
-        endpoint_path=BOOKOO_TARE_START_PATH,
+        endpoint_path=SCALE_TARE_START_PATH,
         capability="timer",
     ),
-    BookooButtonDescription(
+    BrewByProxyButtonDescription(
         key="bookoo_shutdown",
         translation_key="bookoo_shutdown",
         name="Power off scale",
         icon="mdi:power",
-        endpoint_path=BOOKOO_SHUTDOWN_PATH,
+        endpoint_path=SCALE_SHUTDOWN_PATH,
         capability="power_off",
     ),
 )
 
 
-def _bookoo(data: dict[str, Any] | None) -> dict[str, Any]:
+def _scale(data: dict[str, Any] | None) -> dict[str, Any]:
     d = data or {}
     val = d.get("scale") or d.get("bookoo")
     return val if isinstance(val, dict) else {}
 
 
-def _has_cap(bk: dict[str, Any], cap: str | None) -> bool:
+def _has_cap(scale: dict[str, Any], cap: str | None) -> bool:
     if not cap:
         return True
-    caps = bk.get("capabilities")
+    caps = scale.get("capabilities")
     return True if not isinstance(caps, dict) else bool(caps.get(cap, True))
 
 
@@ -76,21 +76,21 @@ async def async_setup_entry(
     """Set up BrewByProxy button entities."""
     coordinator = entry.runtime_data
     async_add_entities(
-        BookooLmPiButton(coordinator, entry, desc) for desc in BUTTON_DESCRIPTIONS
+        BrewByProxyButton(coordinator, entry, desc) for desc in BUTTON_DESCRIPTIONS
     )
 
 
-class BookooLmPiButton(CoordinatorEntity[BrewByProxyCoordinator], ButtonEntity):
+class BrewByProxyButton(CoordinatorEntity[BrewByProxyCoordinator], ButtonEntity):
     """Action button forwarded to the BrewByProxy REST API."""
 
-    entity_description: BookooButtonDescription
+    entity_description: BrewByProxyButtonDescription
     _attr_has_entity_name = True
 
     def __init__(
         self,
         coordinator: BrewByProxyCoordinator,
         entry: BrewByProxyConfigEntry,
-        description: BookooButtonDescription,
+        description: BrewByProxyButtonDescription,
     ) -> None:
         super().__init__(coordinator)
         self.entity_description = description
@@ -103,11 +103,11 @@ class BookooLmPiButton(CoordinatorEntity[BrewByProxyCoordinator], ButtonEntity):
 
     @property
     def available(self) -> bool:
-        bk = _bookoo(self.coordinator.data)
+        scale = _scale(self.coordinator.data)
         return (
             super().available
-            and bool(bk.get("connected"))
-            and _has_cap(bk, self.entity_description.capability)
+            and bool(scale.get("connected"))
+            and _has_cap(scale, self.entity_description.capability)
         )
 
     async def async_press(self) -> None:

@@ -21,7 +21,7 @@ from .coordinator import BrewByProxyCoordinator
 
 
 @dataclass(frozen=True, kw_only=True)
-class BookooBinarySensorDescription(BinarySensorEntityDescription):
+class BrewByProxyBinarySensorDescription(BinarySensorEntityDescription):
     """Describes a BrewByProxy binary sensor entity."""
 
     is_on_fn: Callable[[dict[str, Any]], bool]
@@ -30,7 +30,7 @@ class BookooBinarySensorDescription(BinarySensorEntityDescription):
     capability: str | None = None
 
 
-def _bookoo(data: dict[str, Any]) -> dict[str, Any]:
+def _scale(data: dict[str, Any]) -> dict[str, Any]:
     val = data.get("scale") or data.get("bookoo")
     return val if isinstance(val, dict) else {}
 
@@ -40,22 +40,22 @@ def _mini(data: dict[str, Any]) -> dict[str, Any]:
     return val if isinstance(val, dict) else {}
 
 
-BINARY_SENSOR_DESCRIPTIONS: tuple[BookooBinarySensorDescription, ...] = (
-    BookooBinarySensorDescription(
+BINARY_SENSOR_DESCRIPTIONS: tuple[BrewByProxyBinarySensorDescription, ...] = (
+    BrewByProxyBinarySensorDescription(
         key="linea_mini_connected",
         translation_key="linea_mini_connected",
         name="Linea Mini connected",
         device_class=BinarySensorDeviceClass.CONNECTIVITY,
         is_on_fn=lambda d: bool(_mini(d).get("connected")),
     ),
-    BookooBinarySensorDescription(
+    BrewByProxyBinarySensorDescription(
         key="bookoo_connected",
         translation_key="bookoo_connected",
         name="Scale connected",
         device_class=BinarySensorDeviceClass.CONNECTIVITY,
-        is_on_fn=lambda d: bool(_bookoo(d).get("connected")),
+        is_on_fn=lambda d: bool(_scale(d).get("connected")),
     ),
-    BookooBinarySensorDescription(
+    BrewByProxyBinarySensorDescription(
         key="bbw_streaming",
         translation_key="bbw_streaming",
         name="Brew-by-Weight streaming",
@@ -64,7 +64,7 @@ BINARY_SENSOR_DESCRIPTIONS: tuple[BookooBinarySensorDescription, ...] = (
         is_on_fn=lambda d: bool(_mini(d).get("lm_bbw")) and bool(_mini(d).get("streaming")),
         attrs_fn=lambda d: {"stream_hz": _mini(d).get("stream_hz")},
     ),
-    BookooBinarySensorDescription(
+    BrewByProxyBinarySensorDescription(
         key="shot_timer_running",
         translation_key="shot_timer_running",
         name="Shot timer running",
@@ -72,7 +72,7 @@ BINARY_SENSOR_DESCRIPTIONS: tuple[BookooBinarySensorDescription, ...] = (
         device_class=BinarySensorDeviceClass.RUNNING,
         is_on_fn=lambda d: bool(_mini(d).get("timer_running")),
     ),
-    BookooBinarySensorDescription(
+    BrewByProxyBinarySensorDescription(
         key="ble_advertising",
         translation_key="ble_advertising",
         name="BLE advertising",
@@ -80,26 +80,26 @@ BINARY_SENSOR_DESCRIPTIONS: tuple[BookooBinarySensorDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         is_on_fn=lambda d: bool(_mini(d).get("advertising")),
     ),
-    BookooBinarySensorDescription(
+    BrewByProxyBinarySensorDescription(
         key="bookoo_released",
         translation_key="bookoo_released",
         name="Scale released for official app",
         icon="mdi:bluetooth-off",
         entity_category=EntityCategory.DIAGNOSTIC,
-        is_on_fn=lambda d: int(_bookoo(d).get("released_remaining_s") or 0) > 0,
-        attrs_fn=lambda d: {"remaining_s": int(_bookoo(d).get("released_remaining_s") or 0)},
+        is_on_fn=lambda d: int(_scale(d).get("released_remaining_s") or 0) > 0,
+        attrs_fn=lambda d: {"remaining_s": int(_scale(d).get("released_remaining_s") or 0)},
     ),
-    BookooBinarySensorDescription(
+    BrewByProxyBinarySensorDescription(
         key="bookoo_bbw_compatible",
         translation_key="bookoo_bbw_compatible",
         name="Scale BBW mode ready",
         icon="mdi:check-decagram-outline",
         capability="modes",
-        is_on_fn=lambda d: bool(_bookoo(d).get("connected")) and _bookoo(d).get("bbw_compatible_mode") is True,
+        is_on_fn=lambda d: bool(_scale(d).get("connected")) and _scale(d).get("bbw_compatible_mode") is True,
         attrs_fn=lambda d: {
-            "current_mode": _bookoo(d).get("current_mode"),
-            "current_mode_label": _bookoo(d).get("current_mode_label"),
-            "enabled_modes_mask": _bookoo(d).get("enabled_modes_mask"),
+            "current_mode": _scale(d).get("current_mode"),
+            "current_mode_label": _scale(d).get("current_mode_label"),
+            "enabled_modes_mask": _scale(d).get("enabled_modes_mask"),
         },
     ),
 )
@@ -123,14 +123,14 @@ class BrewByProxyBinarySensor(
 ):
     """Read-only binary sensor backed by the BrewByProxy SSE stream."""
 
-    entity_description: BookooBinarySensorDescription
+    entity_description: BrewByProxyBinarySensorDescription
     _attr_has_entity_name = True
 
     def __init__(
         self,
         coordinator: BrewByProxyCoordinator,
         entry: BrewByProxyConfigEntry,
-        description: BookooBinarySensorDescription,
+        description: BrewByProxyBinarySensorDescription,
     ) -> None:
         super().__init__(coordinator)
         self.entity_description = description
@@ -146,7 +146,7 @@ class BrewByProxyBinarySensor(
         cap = self.entity_description.capability
         if cap is None or not super().available:
             return super().available
-        caps = _bookoo(self.coordinator.data or {}).get("capabilities")
+        caps = _scale(self.coordinator.data or {}).get("capabilities")
         return True if not isinstance(caps, dict) else bool(caps.get(cap, True))
 
     @property

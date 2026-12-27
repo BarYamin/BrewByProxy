@@ -22,7 +22,7 @@ from .coordinator import BrewByProxyCoordinator
 
 
 @dataclass(frozen=True, kw_only=True)
-class BookooSensorDescription(SensorEntityDescription):
+class BrewByProxySensorDescription(SensorEntityDescription):
     """Describes a BrewByProxy sensor entity."""
 
     value_fn: Callable[[dict[str, Any]], Any]
@@ -31,7 +31,7 @@ class BookooSensorDescription(SensorEntityDescription):
     capability: str | None = None
 
 
-def _bookoo(data: dict[str, Any]) -> dict[str, Any]:
+def _scale(data: dict[str, Any]) -> dict[str, Any]:
     val = data.get("scale") or data.get("bookoo")
     return val if isinstance(val, dict) else {}
 
@@ -141,58 +141,58 @@ def _last_shot_diag_attrs(data: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def _battery_value(data: dict[str, Any]) -> int | None:
-    bookoo = _bookoo(data)
-    if not bookoo.get("connected"):
+    scale = _scale(data)
+    if not scale.get("connected"):
         return None
-    raw = bookoo.get("battery")
+    raw = scale.get("battery")
     return int(raw) if raw is not None else None
 
 
 def _scale_mode_value(data: dict[str, Any]) -> str | None:
-    bookoo = _bookoo(data)
-    if not bookoo.get("connected"):
+    scale = _scale(data)
+    if not scale.get("connected"):
         return None
-    label = bookoo.get("current_mode_label")
+    label = scale.get("current_mode_label")
     if label:
         return str(label)
-    raw = bookoo.get("current_mode")
+    raw = scale.get("current_mode")
     return f"Mode {raw}" if raw is not None else None
 
 
 def _scale_mode_attrs(data: dict[str, Any]) -> dict[str, Any]:
-    bookoo = _bookoo(data)
+    scale = _scale(data)
     return {
-        "current_mode": bookoo.get("current_mode"),
-        "enabled_modes_mask": bookoo.get("enabled_modes_mask"),
-        "bbw_compatible_mode": bookoo.get("bbw_compatible_mode"),
-        "flow_submode": bookoo.get("flow_submode"),
-        "ratio_submode": bookoo.get("ratio_submode"),
-        "model": bookoo.get("model"),
+        "current_mode": scale.get("current_mode"),
+        "enabled_modes_mask": scale.get("enabled_modes_mask"),
+        "bbw_compatible_mode": scale.get("bbw_compatible_mode"),
+        "flow_submode": scale.get("flow_submode"),
+        "ratio_submode": scale.get("ratio_submode"),
+        "model": scale.get("model"),
     }
 
 
 def _scale_firmware_value(data: dict[str, Any]) -> str | None:
-    bookoo = _bookoo(data)
-    ver = bookoo.get("firmware_version")
+    scale = _scale(data)
+    ver = scale.get("firmware_version")
     if ver:
         return str(ver)
-    fw = bookoo.get("firmware_update")
+    fw = scale.get("firmware_update")
     if isinstance(fw, dict) and fw.get("installed_version"):
         return str(fw["installed_version"])
     return None
 
 
 def _scale_firmware_attrs(data: dict[str, Any]) -> dict[str, Any]:
-    bookoo = _bookoo(data)
-    fw = bookoo.get("firmware_update")
+    scale = _scale(data)
+    fw = scale.get("firmware_update")
     fw_dict = fw if isinstance(fw, dict) else {}
     return {
-        "model": bookoo.get("model") or fw_dict.get("model"),
-        "serial_number": bookoo.get("serial_number"),
-        "firmware_raw": bookoo.get("firmware_raw") or fw_dict.get("installed_raw"),
-        "firmware_capability": bookoo.get("firmware_capability"),
-        "cmd_rx_source": bookoo.get("cmd_rx_source"),
-        "ultra": bookoo.get("ultra"),
+        "model": scale.get("model") or fw_dict.get("model"),
+        "serial_number": scale.get("serial_number"),
+        "firmware_raw": scale.get("firmware_raw") or fw_dict.get("installed_raw"),
+        "firmware_capability": scale.get("firmware_capability"),
+        "cmd_rx_source": scale.get("cmd_rx_source"),
+        "ultra": scale.get("ultra"),
         "latest_version": fw_dict.get("latest_version"),
         "update_available": fw_dict.get("update_available"),
         "last_checked_ago_s": fw_dict.get("last_checked_ago_s"),
@@ -201,19 +201,19 @@ def _scale_firmware_attrs(data: dict[str, Any]) -> dict[str, Any]:
 
 
 def _version_attrs(data: dict[str, Any]) -> dict[str, Any]:
-    bookoo = _bookoo(data)
+    scale = _scale(data)
     mini = _mini(data)
     return {
         "uptime_s": data.get("uptime_s"),
         "static_mac": mini.get("static_mac"),
         "stream_hz": mini.get("stream_hz"),
-        "bound_mac": bookoo.get("bound_mac"),
-        "bound_name": bookoo.get("bound_name"),
+        "bound_mac": scale.get("bound_mac"),
+        "bound_name": scale.get("bound_name"),
     }
 
 
-SENSOR_DESCRIPTIONS: tuple[BookooSensorDescription, ...] = (
-    BookooSensorDescription(
+SENSOR_DESCRIPTIONS: tuple[BrewByProxySensorDescription, ...] = (
+    BrewByProxySensorDescription(
         key="weight",
         translation_key="weight",
         name="Weight",
@@ -222,9 +222,9 @@ SENSOR_DESCRIPTIONS: tuple[BookooSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfMass.GRAMS,
         suggested_display_precision=2,
-        value_fn=lambda d: round(float(_bookoo(d).get("grams", 0.0)), 2),
+        value_fn=lambda d: round(float(_scale(d).get("grams", 0.0)), 2),
     ),
-    BookooSensorDescription(
+    BrewByProxySensorDescription(
         key="flow_rate",
         translation_key="flow_rate",
         name="Flow rate",
@@ -232,9 +232,9 @@ SENSOR_DESCRIPTIONS: tuple[BookooSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement="g/s",
         suggested_display_precision=2,
-        value_fn=lambda d: round(float(_bookoo(d).get("flow_gps", 0.0)), 2),
+        value_fn=lambda d: round(float(_scale(d).get("flow_gps", 0.0)), 2),
     ),
-    BookooSensorDescription(
+    BrewByProxySensorDescription(
         key="shot_timer",
         translation_key="shot_timer",
         name="Shot timer",
@@ -245,7 +245,7 @@ SENSOR_DESCRIPTIONS: tuple[BookooSensorDescription, ...] = (
         suggested_display_precision=1,
         value_fn=lambda d: round(float(_mini(d).get("timer_s", 0.0)), 1),
     ),
-    BookooSensorDescription(
+    BrewByProxySensorDescription(
         key="bookoo_battery",
         translation_key="bookoo_battery",
         name="Scale battery",
@@ -254,7 +254,7 @@ SENSOR_DESCRIPTIONS: tuple[BookooSensorDescription, ...] = (
         native_unit_of_measurement=PERCENTAGE,
         value_fn=_battery_value,
     ),
-    BookooSensorDescription(
+    BrewByProxySensorDescription(
         key="bridge_version",
         translation_key="bridge_version",
         name="Bridge version",
@@ -263,7 +263,7 @@ SENSOR_DESCRIPTIONS: tuple[BookooSensorDescription, ...] = (
         value_fn=lambda d: d.get("version"),
         attrs_fn=_version_attrs,
     ),
-    BookooSensorDescription(
+    BrewByProxySensorDescription(
         key="advertise_name",
         translation_key="advertise_name",
         name="Advertise name",
@@ -271,7 +271,7 @@ SENSOR_DESCRIPTIONS: tuple[BookooSensorDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda d: _mini(d).get("advertise_name"),
     ),
-    BookooSensorDescription(
+    BrewByProxySensorDescription(
         key="last_shot_yield",
         translation_key="last_shot_yield",
         name="Last shot yield",
@@ -282,7 +282,7 @@ SENSOR_DESCRIPTIONS: tuple[BookooSensorDescription, ...] = (
         value_fn=lambda d: _last_shot_float(d, "final_weight_g", 1),
         attrs_fn=_last_shot_yield_attrs,
     ),
-    BookooSensorDescription(
+    BrewByProxySensorDescription(
         key="last_shot_time",
         translation_key="last_shot_time",
         name="Last shot time",
@@ -293,7 +293,7 @@ SENSOR_DESCRIPTIONS: tuple[BookooSensorDescription, ...] = (
         value_fn=lambda d: _last_shot_float(d, "extraction_time_s", 1),
         attrs_fn=_last_shot_time_attrs,
     ),
-    BookooSensorDescription(
+    BrewByProxySensorDescription(
         key="last_shot_diagnosis",
         translation_key="last_shot_diagnosis",
         name="Last shot diagnosis",
@@ -301,7 +301,7 @@ SENSOR_DESCRIPTIONS: tuple[BookooSensorDescription, ...] = (
         value_fn=lambda d: _last_shot(d).get("dial_in_label"),
         attrs_fn=_last_shot_diag_attrs,
     ),
-    BookooSensorDescription(
+    BrewByProxySensorDescription(
         key="bbt_readiness",
         translation_key="bbt_readiness",
         name="Brew-by-Time readiness (Experimental)",
@@ -310,7 +310,7 @@ SENSOR_DESCRIPTIONS: tuple[BookooSensorDescription, ...] = (
         value_fn=_bbt_readiness_value,
         attrs_fn=_bbt_readiness_attrs,
     ),
-    BookooSensorDescription(
+    BrewByProxySensorDescription(
         key="scale_mode",
         translation_key="scale_mode",
         name="Scale mode",
@@ -319,7 +319,7 @@ SENSOR_DESCRIPTIONS: tuple[BookooSensorDescription, ...] = (
         value_fn=_scale_mode_value,
         attrs_fn=_scale_mode_attrs,
     ),
-    BookooSensorDescription(
+    BrewByProxySensorDescription(
         key="scale_firmware",
         translation_key="scale_firmware",
         name="Scale firmware",
@@ -347,14 +347,14 @@ async def async_setup_entry(
 class BrewByProxySensor(CoordinatorEntity[BrewByProxyCoordinator], SensorEntity):
     """Read-only sensor backed by the BrewByProxy SSE stream."""
 
-    entity_description: BookooSensorDescription
+    entity_description: BrewByProxySensorDescription
     _attr_has_entity_name = True
 
     def __init__(
         self,
         coordinator: BrewByProxyCoordinator,
         entry: BrewByProxyConfigEntry,
-        description: BookooSensorDescription,
+        description: BrewByProxySensorDescription,
     ) -> None:
         super().__init__(coordinator)
         self.entity_description = description
@@ -370,7 +370,7 @@ class BrewByProxySensor(CoordinatorEntity[BrewByProxyCoordinator], SensorEntity)
         cap = self.entity_description.capability
         if cap is None or not super().available:
             return super().available
-        caps = _bookoo(self.coordinator.data or {}).get("capabilities")
+        caps = _scale(self.coordinator.data or {}).get("capabilities")
         return True if not isinstance(caps, dict) else bool(caps.get(cap, True))
 
     @property

@@ -11,18 +11,18 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import BrewByProxyConfigEntry
-from .const import BOOKOO_SETTINGS_PATH, CONFIG_PATH
+from .const import CONFIG_PATH, SCALE_SETTINGS_PATH
 from .coordinator import BrewByProxyCoordinator
 
 
-def _bookoo(data: dict[str, Any] | None) -> dict[str, Any]:
+def _scale(data: dict[str, Any] | None) -> dict[str, Any]:
     d = data or {}
     val = d.get("scale") or d.get("bookoo")
     return val if isinstance(val, dict) else {}
 
 
-def _has_cap(bk: dict[str, Any], cap: str) -> bool:
-    caps = bk.get("capabilities")
+def _has_cap(scale: dict[str, Any], cap: str) -> bool:
+    caps = scale.get("capabilities")
     return True if not isinstance(caps, dict) else bool(caps.get(cap, True))
 
 
@@ -40,15 +40,15 @@ async def async_setup_entry(
     coordinator = entry.runtime_data
     async_add_entities(
         [
-            BookooBuzzerLevelNumber(coordinator, entry),
-            BookooStandbyMinutesNumber(coordinator, entry),
-            BookooFirstDropThresholdNumber(coordinator, entry),
-            BookooBrewByTimeTargetNumber(coordinator, entry),
+            BrewByProxyBuzzerLevelNumber(coordinator, entry),
+            BrewByProxyStandbyMinutesNumber(coordinator, entry),
+            BrewByProxyFirstDropThresholdNumber(coordinator, entry),
+            BrewByProxyBrewByTimeTargetNumber(coordinator, entry),
         ]
     )
 
 
-class _BookooBaseNumber(CoordinatorEntity[BrewByProxyCoordinator], NumberEntity):
+class _BrewByProxyBaseNumber(CoordinatorEntity[BrewByProxyCoordinator], NumberEntity):
     _attr_has_entity_name = True
     _attr_entity_category = EntityCategory.CONFIG
 
@@ -68,11 +68,11 @@ class _BookooBaseNumber(CoordinatorEntity[BrewByProxyCoordinator], NumberEntity)
 
     @property
     def available(self) -> bool:
-        return super().available and bool(_bookoo(self.coordinator.data).get("connected"))
+        return super().available and bool(_scale(self.coordinator.data).get("connected"))
 
 
-class BookooBuzzerLevelNumber(_BookooBaseNumber):
-    """BOOKOO scale buzzer volume level (0 = mute, 1..5 = volume gear)."""
+class BrewByProxyBuzzerLevelNumber(_BrewByProxyBaseNumber):
+    """Scale buzzer volume level (0 = mute, 1..5 = volume gear)."""
 
     _attr_name = "Buzzer volume"
     _attr_icon = "mdi:volume-high"
@@ -86,20 +86,20 @@ class BookooBuzzerLevelNumber(_BookooBaseNumber):
 
     @property
     def available(self) -> bool:
-        return super().available and _has_cap(_bookoo(self.coordinator.data), "buzzer")
+        return super().available and _has_cap(_scale(self.coordinator.data), "buzzer")
 
     @property
     def native_value(self) -> float | None:
-        val = _bookoo(self.coordinator.data).get("buzzer_level")
+        val = _scale(self.coordinator.data).get("buzzer_level")
         return float(val) if val is not None else None
 
     async def async_set_native_value(self, value: float) -> None:
         level = max(0, min(5, int(round(value))))
-        await self.coordinator.async_post(BOOKOO_SETTINGS_PATH, {"buzzer_level": level})
+        await self.coordinator.async_post(SCALE_SETTINGS_PATH, {"buzzer_level": level})
 
 
-class BookooStandbyMinutesNumber(_BookooBaseNumber):
-    """BOOKOO scale auto-standby shutdown timeout (5..30 minutes)."""
+class BrewByProxyStandbyMinutesNumber(_BrewByProxyBaseNumber):
+    """Scale auto-standby shutdown timeout (5..30 minutes)."""
 
     _attr_name = "Auto-standby timeout"
     _attr_icon = "mdi:timer-sand"
@@ -114,19 +114,19 @@ class BookooStandbyMinutesNumber(_BookooBaseNumber):
 
     @property
     def available(self) -> bool:
-        return super().available and _has_cap(_bookoo(self.coordinator.data), "standby_minutes")
+        return super().available and _has_cap(_scale(self.coordinator.data), "standby_minutes")
 
     @property
     def native_value(self) -> float | None:
-        val = _bookoo(self.coordinator.data).get("standby_minutes")
+        val = _scale(self.coordinator.data).get("standby_minutes")
         return float(val) if val is not None else None
 
     async def async_set_native_value(self, value: float) -> None:
         minutes = max(5, min(30, int(round(value))))
-        await self.coordinator.async_post(BOOKOO_SETTINGS_PATH, {"standby_minutes": minutes})
+        await self.coordinator.async_post(SCALE_SETTINGS_PATH, {"standby_minutes": minutes})
 
 
-class BookooFirstDropThresholdNumber(_BookooBaseNumber):
+class BrewByProxyFirstDropThresholdNumber(_BrewByProxyBaseNumber):
     """Weight threshold (0.1..2.0 g) that triggers 1st-drop timer start."""
 
     _attr_name = "1st-drop timer threshold"
@@ -142,7 +142,7 @@ class BookooFirstDropThresholdNumber(_BookooBaseNumber):
 
     @property
     def available(self) -> bool:
-        return super(_BookooBaseNumber, self).available
+        return super(_BrewByProxyBaseNumber, self).available
 
     @property
     def native_value(self) -> float | None:
@@ -154,7 +154,7 @@ class BookooFirstDropThresholdNumber(_BookooBaseNumber):
         await self.coordinator.async_post(CONFIG_PATH, {"first_drop_threshold_g": grams})
 
 
-class BookooBrewByTimeTargetNumber(_BookooBaseNumber):
+class BrewByProxyBrewByTimeTargetNumber(_BrewByProxyBaseNumber):
     """Experimental Brew-by-Time target duration (5.0..60.0 s)."""
 
     _attr_name = "Brew-by-Time target (Experimental)"
@@ -170,7 +170,7 @@ class BookooBrewByTimeTargetNumber(_BookooBaseNumber):
 
     @property
     def available(self) -> bool:
-        return super(_BookooBaseNumber, self).available
+        return super(_BrewByProxyBaseNumber, self).available
 
     @property
     def native_value(self) -> float | None:

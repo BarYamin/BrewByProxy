@@ -14,7 +14,7 @@ from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_HOST
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .auth import BookooHmacClient
+from .auth import BrewByProxyHmacClient
 from .const import (
     CONF_ACCESS_TOKEN,
     DEFAULT_HOST,
@@ -35,11 +35,11 @@ class BrewByProxyConfigFlow(ConfigFlow, domain=DOMAIN):
     async def _async_validate_connection(
         self, base_url: str, token: str
     ) -> tuple[dict[str, Any] | None, str | None]:
-        """Validates connectivity and optional Bookoo-HMAC password against GET /api/status."""
+        """Validates connectivity and optional BrewByProxy-HMAC password against GET /api/status."""
         url = f"{base_url}{STATUS_PATH}"
         session = async_get_clientsession(self.hass, family=socket.AF_INET)
         timeout = aiohttp.ClientTimeout(total=HTTP_TIMEOUT_SECONDS)
-        hmac_client = BookooHmacClient(base_url, token)
+        hmac_client = BrewByProxyHmacClient(base_url, token)
         try:
             if hmac_client.has_password:
                 await hmac_client.async_ensure_key(session, force_refresh=True)

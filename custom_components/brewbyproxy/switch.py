@@ -11,18 +11,18 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import BrewByProxyConfigEntry
-from .const import BOOKOO_RELEASE_PATH, BOOKOO_RESUME_PATH, BOOKOO_SETTINGS_PATH, CONFIG_PATH
+from .const import SCALE_RELEASE_PATH, SCALE_RESUME_PATH, SCALE_SETTINGS_PATH, CONFIG_PATH
 from .coordinator import BrewByProxyCoordinator
 
 
-def _bookoo(data: dict[str, Any] | None) -> dict[str, Any]:
+def _scale(data: dict[str, Any] | None) -> dict[str, Any]:
     d = data or {}
     val = d.get("scale") or d.get("bookoo")
     return val if isinstance(val, dict) else {}
 
 
-def _has_cap(bk: dict[str, Any], cap: str) -> bool:
-    caps = bk.get("capabilities")
+def _has_cap(scale: dict[str, Any], cap: str) -> bool:
+    caps = scale.get("capabilities")
     return True if not isinstance(caps, dict) else bool(caps.get(cap, True))
 
 
@@ -40,21 +40,21 @@ async def async_setup_entry(
     coordinator = entry.runtime_data
     async_add_entities(
         [
-            BookooFlowSmoothingSwitch(coordinator, entry),
-            BookooReleaseSwitch(coordinator, entry),
-            BookooFirstDropTimerSwitch(coordinator, entry),
-            BookooBrewByTimeSwitch(coordinator, entry),
-            BookooBrewByTimeFromFirstDropSwitch(coordinator, entry),
-            BookooAutoCompatibleModeSwitch(coordinator, entry),
-            BookooTapGesturesSwitch(coordinator, entry),
-            BookooAutoTareOnCupSwitch(coordinator, entry),
-            BookooFastStartupSwitch(coordinator, entry),
-            BookooTouchGuardSwitch(coordinator, entry),
+            BrewByProxyFlowSmoothingSwitch(coordinator, entry),
+            BrewByProxyReleaseSwitch(coordinator, entry),
+            BrewByProxyFirstDropTimerSwitch(coordinator, entry),
+            BrewByProxyBrewByTimeSwitch(coordinator, entry),
+            BrewByProxyBrewByTimeFromFirstDropSwitch(coordinator, entry),
+            BrewByProxyAutoCompatibleModeSwitch(coordinator, entry),
+            BrewByProxyTapGesturesSwitch(coordinator, entry),
+            BrewByProxyAutoTareOnCupSwitch(coordinator, entry),
+            BrewByProxyFastStartupSwitch(coordinator, entry),
+            BrewByProxyTouchGuardSwitch(coordinator, entry),
         ]
     )
 
 
-class _BookooBaseSwitch(CoordinatorEntity[BrewByProxyCoordinator], SwitchEntity):
+class _BrewByProxyBaseSwitch(CoordinatorEntity[BrewByProxyCoordinator], SwitchEntity):
     _attr_has_entity_name = True
 
     def __init__(
@@ -72,7 +72,7 @@ class _BookooBaseSwitch(CoordinatorEntity[BrewByProxyCoordinator], SwitchEntity)
         return self.coordinator.device_info
 
 
-class BookooFlowSmoothingSwitch(_BookooBaseSwitch):
+class BrewByProxyFlowSmoothingSwitch(_BrewByProxyBaseSwitch):
     """Toggles the BOOKOO scale's built-in flow rate smoothing (0x08)."""
 
     _attr_name = "Flow smoothing"
@@ -84,23 +84,23 @@ class BookooFlowSmoothingSwitch(_BookooBaseSwitch):
 
     @property
     def available(self) -> bool:
-        bk = _bookoo(self.coordinator.data)
+        bk = _scale(self.coordinator.data)
         return super().available and bool(bk.get("connected")) and _has_cap(bk, "flow_smoothing")
 
     @property
     def is_on(self) -> bool | None:
-        val = _bookoo(self.coordinator.data).get("flow_smoothing")
+        val = _scale(self.coordinator.data).get("flow_smoothing")
         return bool(val) if val is not None else None
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        await self.coordinator.async_post(BOOKOO_SETTINGS_PATH, {"flow_smoothing": True})
+        await self.coordinator.async_post(SCALE_SETTINGS_PATH, {"flow_smoothing": True})
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self.coordinator.async_post(BOOKOO_SETTINGS_PATH, {"flow_smoothing": False})
+        await self.coordinator.async_post(SCALE_SETTINGS_PATH, {"flow_smoothing": False})
 
 
-class BookooReleaseSwitch(_BookooBaseSwitch):
-    """Releases BOOKOO for 5 minutes so the official BOOKOO app can connect (e.g., firmware updates)."""
+class BrewByProxyReleaseSwitch(_BrewByProxyBaseSwitch):
+    """Releases the scale for 5 minutes so its official app can connect (e.g., firmware updates)."""
 
     _attr_name = "Release scale (5 min)"
     _attr_icon = "mdi:bluetooth-off"
@@ -110,21 +110,21 @@ class BookooReleaseSwitch(_BookooBaseSwitch):
 
     @property
     def is_on(self) -> bool:
-        return int(_bookoo(self.coordinator.data).get("released_remaining_s") or 0) > 0
+        return int(_scale(self.coordinator.data).get("released_remaining_s") or 0) > 0
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        return {"remaining_s": int(_bookoo(self.coordinator.data).get("released_remaining_s") or 0)}
+        return {"remaining_s": int(_scale(self.coordinator.data).get("released_remaining_s") or 0)}
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        await self.coordinator.async_post(BOOKOO_RELEASE_PATH, {"duration_s": 300})
+        await self.coordinator.async_post(SCALE_RELEASE_PATH, {"duration_s": 300})
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self.coordinator.async_post(BOOKOO_RESUME_PATH)
+        await self.coordinator.async_post(SCALE_RESUME_PATH)
 
 
-class BookooFirstDropTimerSwitch(_BookooBaseSwitch):
-    """Starts the BOOKOO timer on 1st drop (ON) instead of machine valve open (OFF)."""
+class BrewByProxyFirstDropTimerSwitch(_BrewByProxyBaseSwitch):
+    """Starts the scale timer on 1st drop (ON) instead of machine valve open (OFF)."""
 
     _attr_name = "Start timer on 1st drop"
     _attr_icon = "mdi:water-outline"
@@ -144,7 +144,7 @@ class BookooFirstDropTimerSwitch(_BookooBaseSwitch):
         await self.coordinator.async_post(CONFIG_PATH, {"timer_start_on_first_drop": False})
 
 
-class BookooBrewByTimeSwitch(_BookooBaseSwitch):
+class BrewByProxyBrewByTimeSwitch(_BrewByProxyBaseSwitch):
     """Experimental Brew-by-Time toggle (gated until >= 3 real BBW reference shots)."""
 
     _attr_name = "Brew-by-Time (Experimental)"
@@ -190,7 +190,7 @@ class BookooBrewByTimeSwitch(_BookooBaseSwitch):
         await self.coordinator.async_post(CONFIG_PATH, {"brew_by_time_enabled": False})
 
 
-class BookooBrewByTimeFromFirstDropSwitch(_BookooBaseSwitch):
+class BrewByProxyBrewByTimeFromFirstDropSwitch(_BrewByProxyBaseSwitch):
     """Counts Experimental Brew-by-Time duration from 1st drop instead of valve open."""
 
     _attr_name = "Brew-by-Time from 1st drop (Experimental)"
@@ -211,7 +211,7 @@ class BookooBrewByTimeFromFirstDropSwitch(_BookooBaseSwitch):
         await self.coordinator.async_post(CONFIG_PATH, {"brew_by_time_from_first_drop": False})
 
 
-class BookooAutoCompatibleModeSwitch(_BookooBaseSwitch):
+class BrewByProxyAutoCompatibleModeSwitch(_BrewByProxyBaseSwitch):
     """Automatically switches the BOOKOO scale to BBW-compatible Timing mode on connect."""
 
     _attr_name = "BBW Auto-Guard"
@@ -223,11 +223,11 @@ class BookooAutoCompatibleModeSwitch(_BookooBaseSwitch):
 
     @property
     def available(self) -> bool:
-        return super().available and _has_cap(_bookoo(self.coordinator.data), "auto_compatible_mode")
+        return super().available and _has_cap(_scale(self.coordinator.data), "auto_compatible_mode")
 
     @property
     def is_on(self) -> bool:
-        val = _bookoo(self.coordinator.data).get("auto_compatible_mode")
+        val = _scale(self.coordinator.data).get("auto_compatible_mode")
         return True if val is None else bool(val)
 
     async def async_turn_on(self, **kwargs: Any) -> None:
@@ -237,8 +237,8 @@ class BookooAutoCompatibleModeSwitch(_BookooBaseSwitch):
         await self.coordinator.async_post(CONFIG_PATH, {"auto_compatible_mode": False})
 
 
-class BookooTapGesturesSwitch(_BookooBaseSwitch):
-    """Enables or disables BOOKOO platter triple-tap gesture detection."""
+class BrewByProxyTapGesturesSwitch(_BrewByProxyBaseSwitch):
+    """Enables or disables platter triple-tap gesture detection."""
 
     _attr_name = "Platter tap gestures"
     _attr_icon = "mdi:gesture-tap-button"
@@ -249,7 +249,7 @@ class BookooTapGesturesSwitch(_BookooBaseSwitch):
 
     @property
     def is_on(self) -> bool:
-        val = _bookoo(self.coordinator.data).get("tap_gestures_enabled")
+        val = _scale(self.coordinator.data).get("tap_gestures_enabled")
         return True if val is None else bool(val)
 
     async def async_turn_on(self, **kwargs: Any) -> None:
@@ -259,8 +259,8 @@ class BookooTapGesturesSwitch(_BookooBaseSwitch):
         await self.coordinator.async_post(CONFIG_PATH, {"tap_gestures_enabled": False})
 
 
-class BookooAutoTareOnCupSwitch(_BookooBaseSwitch):
-    """Automatically tares the BOOKOO scale when a glass/cup settles on the platter."""
+class BrewByProxyAutoTareOnCupSwitch(_BrewByProxyBaseSwitch):
+    """Automatically tares the scale when a glass/cup settles on the platter."""
 
     _attr_name = "Auto-tare on glass settled"
     _attr_icon = "mdi:cup-outline"
@@ -271,7 +271,7 @@ class BookooAutoTareOnCupSwitch(_BookooBaseSwitch):
 
     @property
     def is_on(self) -> bool:
-        val = _bookoo(self.coordinator.data).get("auto_tare_on_cup")
+        val = _scale(self.coordinator.data).get("auto_tare_on_cup")
         return True if val is None else bool(val)
 
     async def async_turn_on(self, **kwargs: Any) -> None:
@@ -281,7 +281,7 @@ class BookooAutoTareOnCupSwitch(_BookooBaseSwitch):
         await self.coordinator.async_post(CONFIG_PATH, {"auto_tare_on_cup": False})
 
 
-class BookooFastStartupSwitch(_BookooBaseSwitch):
+class BrewByProxyFastStartupSwitch(_BrewByProxyBaseSwitch):
     """Toggles BOOKOO Mini v1.5.1+ short-press power-on (ON=short press, OFF=long press)."""
 
     _attr_name = "Short-press power on"
@@ -293,7 +293,7 @@ class BookooFastStartupSwitch(_BookooBaseSwitch):
 
     @property
     def available(self) -> bool:
-        bk = _bookoo(self.coordinator.data)
+        bk = _scale(self.coordinator.data)
         if not (super().available and bool(bk.get("connected")) and _has_cap(bk, "fast_startup")):
             return False
         return bk.get("fast_startup") is not None or (
@@ -302,17 +302,17 @@ class BookooFastStartupSwitch(_BookooBaseSwitch):
 
     @property
     def is_on(self) -> bool | None:
-        val = _bookoo(self.coordinator.data).get("fast_startup")
+        val = _scale(self.coordinator.data).get("fast_startup")
         return bool(val) if val is not None else None
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        await self.coordinator.async_post(BOOKOO_SETTINGS_PATH, {"fast_startup": True})
+        await self.coordinator.async_post(SCALE_SETTINGS_PATH, {"fast_startup": True})
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self.coordinator.async_post(BOOKOO_SETTINGS_PATH, {"fast_startup": False})
+        await self.coordinator.async_post(SCALE_SETTINGS_PATH, {"fast_startup": False})
 
 
-class BookooTouchGuardSwitch(_BookooBaseSwitch):
+class BrewByProxyTouchGuardSwitch(_BrewByProxyBaseSwitch):
     """Toggles BOOKOO Mini v1.5.1+ Touch Guard (0x10: guards short-hold mode switch & power-off)."""
 
     _attr_name = "Touch guard (Experimental)"
@@ -324,7 +324,7 @@ class BookooTouchGuardSwitch(_BookooBaseSwitch):
 
     @property
     def available(self) -> bool:
-        bk = _bookoo(self.coordinator.data)
+        bk = _scale(self.coordinator.data)
         if not (super().available and bool(bk.get("connected")) and _has_cap(bk, "touch_guard")):
             return False
         return bk.get("touch_guard") is not None or (
@@ -333,11 +333,11 @@ class BookooTouchGuardSwitch(_BookooBaseSwitch):
 
     @property
     def is_on(self) -> bool | None:
-        val = _bookoo(self.coordinator.data).get("touch_guard")
+        val = _scale(self.coordinator.data).get("touch_guard")
         return bool(val) if val is not None else None
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        await self.coordinator.async_post(BOOKOO_SETTINGS_PATH, {"touch_guard": True})
+        await self.coordinator.async_post(SCALE_SETTINGS_PATH, {"touch_guard": True})
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self.coordinator.async_post(BOOKOO_SETTINGS_PATH, {"touch_guard": False})
+        await self.coordinator.async_post(SCALE_SETTINGS_PATH, {"touch_guard": False})

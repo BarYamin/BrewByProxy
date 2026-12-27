@@ -22,10 +22,10 @@ async def async_setup_entry(
 ) -> None:
     """Set up the Last Shot extraction curve image entity."""
     coordinator = entry.runtime_data
-    async_add_entities([BookooLmPiShotCurveImage(hass, coordinator, entry)])
+    async_add_entities([BrewByProxyShotCurveImage(hass, coordinator, entry)])
 
 
-class BookooLmPiShotCurveImage(CoordinatorEntity[BrewByProxyCoordinator], ImageEntity):
+class BrewByProxyShotCurveImage(CoordinatorEntity[BrewByProxyCoordinator], ImageEntity):
     """Live-updating SVG extraction curve for the most recent espresso shot."""
 
     _attr_has_entity_name = True

@@ -18,7 +18,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .auth import BookooHmacClient
+from .auth import BrewByProxyHmacClient
 from .const import (
     DOMAIN,
     EVENTS_PATH,
@@ -48,7 +48,7 @@ class BrewByProxyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     ) -> None:
         self.base_url = normalize_base_url(host)
         self._access_token = (access_token or "").strip() or None
-        self._hmac = BookooHmacClient(self.base_url, self._access_token)
+        self._hmac = BrewByProxyHmacClient(self.base_url, self._access_token)
         self._entry = entry
         self._session = async_get_clientsession(hass, family=socket.AF_INET)
         self._sse_task: asyncio.Task[None] | None = None
