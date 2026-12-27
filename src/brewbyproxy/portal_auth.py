@@ -1,4 +1,4 @@
-"""Opt-in Web Portal & API password protection using salted PBKDF2-SHA256 and replay-proof Bookoo-HMAC.
+"""Opt-in Web Portal & API password protection using salted PBKDF2-SHA256 and replay-proof BrewByProxy-HMAC.
 
 Security model (hardened for plain HTTP LANs):
 - At rest: ``auth.json`` (0600) stores only a random 16-byte salt + PBKDF2-HMAC-SHA256 digest (100k iters).
@@ -7,9 +7,9 @@ Security model (hardened for plain HTTP LANs):
 - Login: single-use challenge-response proving knowledge of ``K = PBKDF2(password, salt, iterations)``.
   Both client and server independently derive a per-session signing key ``session_key`` that never crosses
   the wire.
-- API requests: every ``/api/*`` request requires an ``Authorization: Bookoo-HMAC`` header signing
-  ``METHOD\\nPATH\\nts\\nnonce\\nSHA256(body)`` within a ±60s window and a server-tracked single-use nonce
-  cache, blocking both passive credential sniffing and request replay.
+- API requests: every ``/api/*`` request requires an ``Authorization: BrewByProxy-HMAC`` header (legacy
+  ``Bookoo-HMAC`` also accepted) signing ``METHOD\\nPATH\\nts\\nnonce\\nSHA256(body)`` within a ±60s window
+  and a server-tracked single-use nonce cache, blocking both passive credential sniffing and request replay.
 - Browser cookie: the ``HttpOnly; SameSite=Strict`` cookie only gates ``GET /`` (static HTML shell);
   stealing the cookie alone grants zero access to any ``/api/*`` endpoint.
 """
@@ -39,14 +39,17 @@ DIGEST_BYTES = 32
 MIN_PASSWORD_LEN = 4
 MAX_PASSWORD_LEN = 128
 
-SESSION_COOKIE_NAME = "bookoo_session"
+SESSION_COOKIE_NAME = "brewbyproxy_session"
+LEGACY_SESSION_COOKIE_NAME = "bookoo_session"
 SESSION_TTL_SEC = 7 * 24 * 3600
 MAX_SESSIONS = 32
 
 CHALLENGE_TTL_SEC = 60.0
 MAX_CHALLENGES = 128
 
-HMAC_SCHEME = "Bookoo-HMAC"
+HMAC_SCHEME = "BrewByProxy-HMAC"
+LEGACY_HMAC_SCHEME = "Bookoo-HMAC"
+ACCEPTED_HMAC_SCHEMES = (HMAC_SCHEME, LEGACY_HMAC_SCHEME)
 HMAC_TIME_WINDOW_SEC = 60
 HMAC_NONCE_TTL_SEC = 150.0
 MAX_SEEN_NONCES = 2048
@@ -143,12 +146,15 @@ def parse_cookies(cookie_header: str) -> dict[str, str]:
 
 
 def parse_hmac_header(auth_header: str) -> Optional[dict[str, str]]:
-    """Parses ``Bookoo-HMAC [sid=...,] ts=..., nonce=..., sig=...``."""
+    """Parses ``BrewByProxy-HMAC`` (or legacy ``Bookoo-HMAC``) Authorization headers."""
     raw = (auth_header or "").strip()
-    prefix = HMAC_SCHEME.lower() + " "
-    if not raw.lower().startswith(prefix):
-        return None
-    rest = raw[len(prefix):].strip()
+    raw_lower = raw.lower()
+    rest: Optional[str] = None
+    for scheme in ACCEPTED_HMAC_SCHEMES:
+        prefix = scheme.lower() + " "
+        if raw_lower.startswith(prefix):
+            rest = raw[len(prefix):].strip()
+            break
     if not rest:
         return None
     params: dict[str, str] = {}
@@ -350,6 +356,7 @@ class PortalAuthManager:
             return {
                 "enabled": False,
                 "scheme": PBKDF2_SCHEME,
+                "hmac_scheme": HMAC_SCHEME,
                 "iterations": self._iterations,
                 "server_time": server_time,
             }
@@ -362,6 +369,7 @@ class PortalAuthManager:
         return {
             "enabled": True,
             "scheme": PBKDF2_SCHEME,
+            "hmac_scheme": HMAC_SCHEME,
             "salt": self._salt.hex(),
             "iterations": self._stored_iterations,
             "challenge": ch,
@@ -573,7 +581,7 @@ class PortalAuthManager:
         if not headers:
             return None
         cookies = parse_cookies(headers.get("cookie", ""))
-        return cookies.get(SESSION_COOKIE_NAME)
+        return cookies.get(SESSION_COOKIE_NAME) or cookies.get(LEGACY_SESSION_COOKIE_NAME)
 
     @staticmethod
     def build_set_cookie(token: Optional[str]) -> str:

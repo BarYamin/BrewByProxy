@@ -1,4 +1,4 @@
-"""Replay-proof Bookoo-HMAC client authentication for the BrewByProxy integration."""
+"""Replay-proof BrewByProxy-HMAC client authentication for the BrewByProxy integration."""
 
 from __future__ import annotations
 
@@ -13,7 +13,8 @@ import aiohttp
 
 from .const import AUTH_CHALLENGE_PATH, HTTP_TIMEOUT_SECONDS
 
-HMAC_SCHEME = "Bookoo-HMAC"
+HMAC_SCHEME = "BrewByProxy-HMAC"
+LEGACY_HMAC_SCHEME = "Bookoo-HMAC"
 
 
 def derive_master_key(password: str, salt_hex: str, iterations: int) -> bytes:
@@ -26,7 +27,7 @@ def derive_master_key(password: str, salt_hex: str, iterations: int) -> bytes:
     )
 
 
-def build_bookoo_hmac_header(
+def build_hmac_header(
     master_key: bytes,
     method: str,
     raw_path: str,
@@ -34,17 +35,22 @@ def build_bookoo_hmac_header(
     *,
     ts: int | None = None,
     nonce: str | None = None,
+    scheme: str = HMAC_SCHEME,
 ) -> str:
-    """Computes an ``Authorization: Bookoo-HMAC`` header for a single HTTP request."""
+    """Computes an ``Authorization: BrewByProxy-HMAC`` (or legacy ``Bookoo-HMAC``) header."""
     req_ts = int(time.time()) if ts is None else int(ts)
     req_nonce = secrets.token_hex(16) if nonce is None else nonce
     body_hash = hashlib.sha256(body or b"").hexdigest()
     canonical = f"{method.upper()}\n{raw_path}\n{req_ts}\n{req_nonce}\n{body_hash}".encode("utf-8")
     sig = hmac.new(master_key, canonical, hashlib.sha256).hexdigest()
-    return f"{HMAC_SCHEME} ts={req_ts}, nonce={req_nonce}, sig={sig}"
+    return f"{scheme} ts={req_ts}, nonce={req_nonce}, sig={sig}"
 
 
-class BookooHmacClient:
+# Backwards-compatible alias
+build_bookoo_hmac_header = build_hmac_header
+
+
+class BrewByProxyHmacClient:
     """Caches PBKDF2 master key + server clock offset and signs each request with a fresh nonce."""
 
     def __init__(self, base_url: str, password: str | None = None) -> None:
@@ -54,6 +60,7 @@ class BookooHmacClient:
         self._iterations: int = 0
         self._master_key: bytes | None = None
         self._clock_offset: int = 0
+        self._hmac_scheme: str = LEGACY_HMAC_SCHEME
         self._challenge_fetched: bool = False
         self._lock = asyncio.Lock()
 
@@ -102,6 +109,8 @@ class BookooHmacClient:
             server_time = data.get("server_time")
             if isinstance(server_time, (int, float)):
                 self._clock_offset = int(round(float(server_time) - time.time()))
+            advertised_scheme = str(data.get("hmac_scheme") or "").strip()
+            self._hmac_scheme = advertised_scheme if advertised_scheme in (HMAC_SCHEME, LEGACY_HMAC_SCHEME) else LEGACY_HMAC_SCHEME
 
             if not data.get("enabled"):
                 self._salt_hex = None
@@ -137,11 +146,16 @@ class BookooHmacClient:
             return {}
         ts = int(time.time()) + self._clock_offset
         return {
-            "Authorization": build_bookoo_hmac_header(
+            "Authorization": build_hmac_header(
                 self._master_key,
                 method,
                 raw_path,
                 body,
                 ts=ts,
+                scheme=self._hmac_scheme,
             )
         }
+
+
+# Backwards-compatible alias
+BookooHmacClient = BrewByProxyHmacClient

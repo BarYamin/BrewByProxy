@@ -50,7 +50,7 @@ class BrewByProxyConfigFlow(ConfigFlow, domain=DOMAIN):
                 if resp.status != 200:
                     return None, "cannot_connect"
                 data = await resp.json()
-                if not isinstance(data, dict) or "bookoo" not in data or "mini" not in data:
+                if not isinstance(data, dict) or ("scale" not in data and "bookoo" not in data) or "mini" not in data:
                     return None, "invalid_response"
                 return data, None
         except (aiohttp.ClientError, asyncio.TimeoutError):

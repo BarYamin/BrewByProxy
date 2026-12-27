@@ -14,7 +14,8 @@ from .coordinator import BrewByProxyCoordinator
 
 
 def _last_tap_event(data: dict[str, Any] | None) -> dict[str, Any] | None:
-    bookoo = (data or {}).get("bookoo")
+    d = data or {}
+    bookoo = d.get("scale") or d.get("bookoo")
     if not isinstance(bookoo, dict):
         return None
     evt = bookoo.get("last_tap_event")

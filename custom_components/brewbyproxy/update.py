@@ -36,15 +36,18 @@ class BookooScaleFirmwareUpdateEntity(
         self._attr_unique_id = f"{entry.entry_id}_scale_firmware_update"
         self._attr_device_info = coordinator.device_info
 
+    def _scale_data(self) -> dict[str, Any]:
+        d = self.coordinator.data or {}
+        val = d.get("scale") or d.get("bookoo")
+        return val if isinstance(val, dict) else {}
+
     def _fw_update(self) -> dict[str, Any]:
-        bookoo = (self.coordinator.data or {}).get("bookoo") or {}
-        fw = bookoo.get("firmware_update")
+        fw = self._scale_data().get("firmware_update")
         return fw if isinstance(fw, dict) else {}
 
     @property
     def available(self) -> bool:
-        bookoo = (self.coordinator.data or {}).get("bookoo") or {}
-        caps = bookoo.get("capabilities")
+        caps = self._scale_data().get("capabilities")
         if isinstance(caps, dict) and not caps.get("firmware_check", True):
             return False
         return super().available
@@ -64,8 +67,7 @@ class BookooScaleFirmwareUpdateEntity(
         ver = fw.get("installed_version")
         if ver:
             return str(ver)
-        bookoo = (self.coordinator.data or {}).get("bookoo") or {}
-        live_ver = bookoo.get("firmware_version")
+        live_ver = self._scale_data().get("firmware_version")
         return str(live_ver) if live_ver else None
 
     @property

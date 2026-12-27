@@ -31,7 +31,7 @@ class BookooBinarySensorDescription(BinarySensorEntityDescription):
 
 
 def _bookoo(data: dict[str, Any]) -> dict[str, Any]:
-    val = data.get("bookoo")
+    val = data.get("scale") or data.get("bookoo")
     return val if isinstance(val, dict) else {}
 
 

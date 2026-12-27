@@ -34,6 +34,6 @@ def parse_sse_data_line(raw_line: bytes | str) -> dict[str, Any] | None:
         return None
     if not isinstance(parsed, dict):
         return None
-    if "bookoo" not in parsed or "mini" not in parsed:
+    if ("scale" not in parsed and "bookoo" not in parsed) or "mini" not in parsed:
         return None
     return parsed

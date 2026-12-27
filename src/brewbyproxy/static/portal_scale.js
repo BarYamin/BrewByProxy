@@ -1,33 +1,33 @@
 async function tareScale() {
-  const r = await fetch('/api/bookoo/tare', { method: 'POST' });
+  const r = await fetch('/api/scale/tare', { method: 'POST' });
   const d = await r.json();
   toast(d.ok ? `Sent TARE to ${_scaleBrand}` : `${_scaleBrand} not connected`);
 }
 
 async function tareStartScale() {
-  const r = await fetch('/api/bookoo/tare-start', { method: 'POST' });
+  const r = await fetch('/api/scale/tare-start', { method: 'POST' });
   const d = await r.json();
   toast(d.ok ? `Sent TARE + START to ${_scaleBrand}` : `${_scaleBrand} not connected`);
 }
 
 async function toggleSmoothing(enabled) {
-  const r = await fetch('/api/bookoo/settings', {
+  const r = await fetch('/api/scale/settings', {
     method: 'POST', headers: {'Content-Type':'application/json'},
     body: JSON.stringify({ flow_smoothing: enabled })
   });
   const d = await r.json();
-  toast(d.ok ? (enabled ? 'Flow smoothing ON' : 'Flow smoothing OFF') : 'BOOKOO not connected');
+  toast(d.ok ? (enabled ? 'Flow smoothing ON' : 'Flow smoothing OFF') : `${_scaleBrand} not connected`);
   poll();
 }
 
 async function setBeepLevel(rawVal) {
   const level = Math.max(0, Math.min(5, parseInt(rawVal, 10) || 0));
-  const r = await fetch('/api/bookoo/settings', {
+  const r = await fetch('/api/scale/settings', {
     method: 'POST', headers: {'Content-Type':'application/json'},
     body: JSON.stringify({ buzzer_level: level })
   });
   const d = await r.json();
-  toast(d.ok ? (level === 0 ? 'Buzzer muted (0)' : `Buzzer volume set to ${level}`) : 'BOOKOO not connected');
+  toast(d.ok ? (level === 0 ? 'Buzzer muted (0)' : `Buzzer volume set to ${level}`) : `${_scaleBrand} not connected`);
   poll();
 }
 
@@ -37,42 +37,42 @@ async function setStandbyMinutes() {
     toast('Enter an auto-standby value between 5 and 30 min');
     return;
   }
-  const r = await fetch('/api/bookoo/settings', {
+  const r = await fetch('/api/scale/settings', {
     method: 'POST', headers: {'Content-Type':'application/json'},
     body: JSON.stringify({ standby_minutes: val })
   });
   const d = await r.json();
   standbyDirty = false;
-  toast(d.ok ? `Auto-standby set to ${val} min` : 'BOOKOO not connected');
+  toast(d.ok ? `Auto-standby set to ${val} min` : `${_scaleBrand} not connected`);
   poll();
 }
 
 async function setFastStartup(rawVal) {
   const enabled = String(rawVal) === '1';
-  const r = await fetch('/api/bookoo/settings', {
+  const r = await fetch('/api/scale/settings', {
     method: 'POST', headers: {'Content-Type':'application/json'},
     body: JSON.stringify({ fast_startup: enabled })
   });
   const d = await r.json();
-  toast(d.ok ? (enabled ? 'Power-on set to Short press' : 'Power-on set to Long press') : 'BOOKOO not connected');
+  toast(d.ok ? (enabled ? 'Power-on set to Short press' : 'Power-on set to Long press') : `${_scaleBrand} not connected`);
   poll();
 }
 
 async function toggleTouchGuard(enabled) {
-  const r = await fetch('/api/bookoo/settings', {
+  const r = await fetch('/api/scale/settings', {
     method: 'POST', headers: {'Content-Type':'application/json'},
     body: JSON.stringify({ touch_guard: !!enabled })
   });
   const d = await r.json();
-  toast(d.ok ? (enabled ? 'Touch Guard enabled on scale' : 'Touch Guard disabled on scale') : 'BOOKOO not connected');
+  toast(d.ok ? (enabled ? 'Touch Guard enabled on scale' : 'Touch Guard disabled on scale') : `${_scaleBrand} not connected`);
   poll();
 }
 
 async function shutdownScale() {
-  if (!confirm('Power off the BOOKOO scale now? (Requires firmware v1.4.2+)')) return;
-  const r = await fetch('/api/bookoo/shutdown', { method: 'POST' });
+  if (!confirm(`Power off the ${_scaleBrand} scale now? (Requires firmware v1.4.2+)`)) return;
+  const r = await fetch('/api/scale/shutdown', { method: 'POST' });
   const d = await r.json();
-  toast(d.ok ? 'Sent power-off command to BOOKOO' : 'BOOKOO not connected');
+  toast(d.ok ? `Sent power-off command to ${_scaleBrand}` : `${_scaleBrand} not connected`);
   poll();
 }
 
@@ -121,7 +121,7 @@ async function toggleSmartFlushFilter(enabled) {
 }
 
 async function switchBookooMode(modeVal) {
-  const r = await fetch('/api/bookoo/mode/switch', {
+  const r = await fetch('/api/scale/mode/switch', {
     method: 'POST',
     headers: {'Content-Type':'application/json'},
     body: JSON.stringify({ mode: Number(modeVal) })
@@ -132,7 +132,7 @@ async function switchBookooMode(modeVal) {
 }
 
 async function toggleBookooModeVis(modeIdx, enabled) {
-  const r = await fetch('/api/bookoo/mode/visibility', {
+  const r = await fetch('/api/scale/mode/visibility', {
     method: 'POST',
     headers: {'Content-Type':'application/json'},
     body: JSON.stringify({ mode: Number(modeIdx), enabled: !!enabled })
@@ -143,7 +143,7 @@ async function toggleBookooModeVis(modeIdx, enabled) {
 }
 
 async function setUltraSetting(payload) {
-  const r = await fetch('/api/bookoo/ultra', {
+  const r = await fetch('/api/scale/ultra', {
     method: 'POST',
     headers: {'Content-Type':'application/json'},
     body: JSON.stringify(payload)
@@ -154,7 +154,7 @@ async function setUltraSetting(payload) {
 }
 
 async function toggleRelease() {
-  const url = releaseActive ? '/api/bookoo/resume' : '/api/bookoo/release';
+  const url = releaseActive ? '/api/scale/resume' : '/api/scale/release';
   const opts = releaseActive
     ? { method: 'POST' }
     : { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ duration_s: 300 }) };
@@ -175,7 +175,7 @@ async function scanScales() {
   picker.style.display = 'none';
   msg.textContent = 'Scanning 5s — make sure your scale is ON...';
   try {
-    const r = await fetch('/api/bookoo/scan', { method: 'POST' });
+    const r = await fetch('/api/scale/scan', { method: 'POST' });
     const d = await r.json();
     scannedScales = d.scales || [];
     sel.innerHTML = '';
@@ -212,7 +212,7 @@ async function bindSelectedScale() {
 async function bindScale(address, name, scaleType) {
   const payload = { address, name };
   if (scaleType) payload.scale_type = scaleType;
-  await fetch('/api/bookoo/bind', {
+  await fetch('/api/scale/bind', {
     method: 'POST', headers: {'Content-Type':'application/json'},
     body: JSON.stringify(payload)
   });
@@ -228,7 +228,7 @@ async function bindScale(address, name, scaleType) {
 }
 
 async function forgetScale() {
-  await fetch('/api/bookoo/forget', { method: 'POST' });
+  await fetch('/api/scale/forget', { method: 'POST' });
   document.getElementById('scanPicker').style.display = 'none';
   document.getElementById('scanMsg').textContent = '';
   toast(`Forgot ${_scaleBrand} scale — click Scan Scales to pair a scale`);
@@ -239,7 +239,7 @@ async function checkScaleFirmware() {
   const btn = document.getElementById('scaleFwCheckBtn');
   if (btn) btn.disabled = true;
   try {
-    const r = await fetch('/api/bookoo/firmware/check', { method: 'POST' });
+    const r = await fetch('/api/scale/firmware/check', { method: 'POST' });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) {
       toast(d.error || 'Scale firmware check failed');

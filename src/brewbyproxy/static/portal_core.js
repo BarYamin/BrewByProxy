@@ -115,11 +115,12 @@ function syncNewFeatures(d) {
   const ver = d && d.version ? String(d.version) : '';
   if (!ver || _newFeaturesVersion === ver) return;
   _newFeaturesVersion = ver;
+  const sc = (d && (d.scale || d.bookoo)) || {};
   const isExistingInstall = !!(
-    (d.bookoo && d.bookoo.bound_mac)
+    sc.bound_mac
     || d.last_shot
     || (function () {
-      try { return !!(localStorage.getItem('bbp_conn_open') || localStorage.getItem('bk_portal_auth_v1')); } catch (_) { return false; }
+      try { return !!(localStorage.getItem('bbp_conn_open') || localStorage.getItem('bbp_hmac_v1') || localStorage.getItem('bookoo_hmac_v1')); } catch (_) { return false; }
     })()
   );
   _sessionNewFeatureIds = resolveSessionNewFeatures(
@@ -312,7 +313,7 @@ function restoreConnDetails() {
 }
 
 function connDebugRows(d) {
-  const bk = d.bookoo || {};
+  const bk = d.scale || d.bookoo || {};
   const mini = d.mini || {};
   const caps = bk.capabilities || {};
   const relRem = bk.released_remaining_s || 0;
@@ -353,7 +354,7 @@ function connDebugRows(d) {
 // Header capsule state: one vocabulary for scale and Mini (ok / wait / alert / off).
 // batt is '' | 'low' | 'crit'; a bolt badge then replaces the green dot.
 function connStripState(d) {
-  const bk = d.bookoo || {};
+  const bk = d.scale || d.bookoo || {};
   const mini = d.mini || {};
   const released = (bk.released_remaining_s || 0) > 0;
   let bkState = 'wait';
@@ -384,7 +385,7 @@ function connStripState(d) {
 
 function syncConnStrip(d) {
   // First run: open the details so the "Pair a scale" link is visible without a click.
-  if (!(d.bookoo || {}).bound_mac && !_connUserToggled) setConnDetailsOpen(true);
+  if (!(d.scale || d.bookoo || {}).bound_mac && !_connUserToggled) setConnDetailsOpen(true);
   const st = connStripState(d);
   const bkDev = document.getElementById('bkDev');
   const lmDev = document.getElementById('lmDev');
@@ -537,10 +538,12 @@ function renderOtaReleaseNotes(container, notesText, releaseUrl) {
 
 function applyStatus(d) {
   try {
+    const sc = d.scale || d.bookoo || {};
+    if (!d.bookoo) d.bookoo = sc;
     syncUptime(d.version, d.uptime_s);
     syncNewFeatures(d);
     syncAuthUi(!!(d.auth && d.auth.enabled));
-    syncScaleDriverUi(d.bookoo);
+    syncScaleDriverUi(sc);
 
     const wEl = document.getElementById('weight');
     if (d.bookoo.connected && d.bookoo.fresh) {

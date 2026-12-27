@@ -369,9 +369,9 @@ async def test_web_portal_bookoo_controls_endpoints_and_ui() -> None:
 
     assert "Scale Controls" in PORTAL_HTML
     assert "Release Scale (5 min)" in PORTAL_HTML
-    assert "/api/bookoo/settings" in PORTAL_HTML
-    assert "/api/bookoo/shutdown" in PORTAL_HTML
-    assert "/api/bookoo/release" in PORTAL_HTML
+    assert "/api/scale/settings" in PORTAL_HTML
+    assert "/api/scale/shutdown" in PORTAL_HTML
+    assert "/api/scale/release" in PORTAL_HTML
 
     events: list[tuple[str, object]] = []
 
@@ -1401,3 +1401,49 @@ console.log(JSON.stringify({{ root, evil }}));
     assert all(c.get("tag") != "script" for c in li_children)
     # Non-GitHub link rejected
     assert all(c.get("tag") != "a" for c in out["evil"]["children"])
+
+
+@pytest.mark.asyncio
+async def test_canonical_scale_routes_and_legacy_bookoo_aliases() -> None:
+    import json
+    from brewbyproxy import web_server as ws
+
+    called: list[str] = []
+
+    async def fake_tare() -> bool:
+        called.append("tare")
+        return True
+
+    async def fake_release(dur: float) -> int:
+        called.append(f"release:{int(dur)}")
+        return int(dur)
+
+    server = ws.WebPortalServer(
+        callbacks=ws.PortalCallbacks(
+            get_status=lambda: {"scale": {"connected": True}, "bookoo": {"connected": True}, "mini": {}, "logs": []},
+            scan_bookoo=lambda: None,  # type: ignore[arg-type]
+            bind_bookoo=lambda _a, _n: None,  # type: ignore[arg-type]
+            forget_bookoo=lambda: None,  # type: ignore[arg-type]
+            tare_bookoo=fake_tare,
+            release_bookoo=fake_release,
+            set_advertise_name=lambda n: n,  # type: ignore[arg-type]
+            set_keepalive_when_off=lambda v: v,  # type: ignore[arg-type]
+            start_pairing=lambda: 180,  # type: ignore[arg-type]
+            stop_pairing=lambda: None,  # type: ignore[arg-type]
+            clear_logs=lambda: None,
+        )
+    )
+    st1, _, raw1 = await server._dispatch("POST", "/api/scale/tare", b"")
+    st2, _, raw2 = await server._dispatch("POST", "/api/bookoo/tare", b"")
+    st3, _, raw3 = await server._dispatch("POST", "/api/scale/release", json.dumps({"duration_s": 120}).encode())
+    st4, _, raw4 = await server._dispatch("POST", "/api/bookoo/release", json.dumps({"duration_s": 60}).encode())
+    assert (st1, st2, st3, st4) == ("200 OK", "200 OK", "200 OK", "200 OK")
+    assert json.loads(raw1)["ok"] is True and json.loads(raw2)["ok"] is True
+    assert json.loads(raw3)["released_remaining_s"] == 120
+    assert json.loads(raw4)["released_remaining_s"] == 60
+    assert called == ["tare", "tare", "release:120", "release:60"]
+
+    # _event_change_key reads canonical "scale" when "bookoo" is absent
+    k_a = ws.WebPortalServer._event_change_key({"scale": {"grams": 10.0}, "mini": {}})
+    k_b = ws.WebPortalServer._event_change_key({"scale": {"grams": 12.5}, "mini": {}})
+    assert k_a != k_b

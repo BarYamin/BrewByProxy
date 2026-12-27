@@ -19,7 +19,8 @@ _ULTRA_OPTIONS: dict[int, str] = {0: "Weight", 1: "Timing", 2: "Ratio", 3: "Auto
 
 
 def _bookoo(data: dict[str, Any] | None) -> dict[str, Any]:
-    val = (data or {}).get("bookoo")
+    d = data or {}
+    val = d.get("scale") or d.get("bookoo")
     return val if isinstance(val, dict) else {}
 
 

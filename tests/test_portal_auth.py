@@ -101,7 +101,7 @@ async def test_portal_access_lock_challenge_response_hmac_and_replay_protection(
     sid1 = setup_resp["sid"]
     sess_key1 = derive_session_key(key1, sid1, "setup", cn_setup)
     assert auth.is_enabled is True
-    assert any("Set-Cookie: bookoo_session=" in h and "HttpOnly" in h and "SameSite=Strict" in h for h in hdrs)
+    assert any("Set-Cookie: brewbyproxy_session=" in h and "HttpOnly" in h and "SameSite=Strict" in h for h in hdrs)
     saved_text = auth.auth_file.read_text(encoding="utf-8")
     assert "espresso-secret" not in saved_text
     assert '"scheme": "pbkdf2_sha256"' in saved_text
@@ -129,6 +129,10 @@ async def test_portal_access_lock_challenge_response_hmac_and_replay_protection(
     cookie_val = next(h for h in hdrs if h.startswith("Set-Cookie:")).split(":", 1)[1].split(";", 1)[0].strip()
     st, _, shell_raw = await srv._dispatch("GET", "/", b"", headers={"cookie": cookie_val})
     assert st == "200 OK" and b"Software Update (OTA)" in shell_raw
+    # Legacy bookoo_session cookie name is still accepted for zero-logout upgrades
+    legacy_cookie = cookie_val.replace("brewbyproxy_session=", "bookoo_session=", 1)
+    st, _, _ = await srv._dispatch("GET", "/", b"", headers={"cookie": legacy_cookie})
+    assert st == "200 OK"
     # Stolen cookie alone cannot access /api/status!
     st, _, _ = await srv._dispatch("GET", "/api/status", b"", headers={"cookie": cookie_val})
     assert st == "401 Unauthorized"
@@ -388,10 +392,17 @@ def test_hacs_hmac_client_interoperates_with_portal_auth(tmp_path) -> None:
     key = cc_auth.derive_master_key("latte-pass", salt_hex, 10_000)
     assert key == digest
     body = b'{"ble_debug":true}'
-    hdr = cc_auth.build_bookoo_hmac_header(key, "POST", "/api/config", body, ts=int(now_wall))
+    hdr = cc_auth.build_hmac_header(key, "POST", "/api/config", body, ts=int(now_wall))
+    assert hdr.startswith("BrewByProxy-HMAC ")
     assert mgr.verify_hmac_request("POST", "/api/config", body, {"authorization": hdr}) is True
     # Replay rejected
     assert mgr.verify_hmac_request("POST", "/api/config", body, {"authorization": hdr}) is False
+    # Legacy Bookoo-HMAC scheme still accepted for older HA clients
+    legacy_hdr = cc_auth.build_bookoo_hmac_header(
+        key, "POST", "/api/config", body, ts=int(now_wall), scheme="Bookoo-HMAC"
+    )
+    assert legacy_hdr.startswith("Bookoo-HMAC ")
+    assert mgr.verify_hmac_request("POST", "/api/config", body, {"authorization": legacy_hdr}) is True
 
 
 def test_pure_js_auth_crypto_matches_python_pbkdf2_and_hmac(tmp_path) -> None:

@@ -102,7 +102,7 @@ class BrewByProxyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as exc:
             raise UpdateFailed(f"Cannot reach BrewByProxy at {url}: {exc}") from exc
 
-        if not isinstance(data, dict) or "bookoo" not in data or "mini" not in data:
+        if not isinstance(data, dict) or ("scale" not in data and "bookoo" not in data) or "mini" not in data:
             raise UpdateFailed("Unexpected payload from BrewByProxy /api/status")
         await self._async_attach_shot_curve(data)
         return data
@@ -146,6 +146,9 @@ class BrewByProxyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         payload: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Sends a signed POST command to the bridge REST API and refreshes telemetry."""
+        # Fall back to legacy /api/bookoo/* when talking to an older bridge (<= v2.0.1)
+        if path.startswith("/api/scale/") and isinstance(self.data, dict) and "scale" not in self.data:
+            path = "/api/bookoo/" + path[len("/api/scale/"):]
         url = f"{self.base_url}{path}"
         timeout = aiohttp.ClientTimeout(total=HTTP_TIMEOUT_SECONDS)
         body_bytes = (

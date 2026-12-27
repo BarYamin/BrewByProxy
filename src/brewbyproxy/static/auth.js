@@ -1,5 +1,5 @@
 /*
- * Portal auth helper (Bookoo-HMAC & challenge-response).
+ * Portal auth helper (BrewByProxy-HMAC & challenge-response).
  *
  * Uses native Web Crypto (`window.crypto.subtle`) for PBKDF2 in Secure Contexts
  * (HTTPS / localhost), and falls back to vendored `fast-sha256` v1.3.0
@@ -8,7 +8,8 @@
  * on plain LAN HTTP origins where browsers disable `crypto.subtle`.
  */
 const BK_AUTH = (() => {
-  const STORAGE_KEY = 'bookoo_hmac_v1';
+  const STORAGE_KEY = 'bbp_hmac_v1';
+  const LEGACY_STORAGE_KEY = 'bookoo_hmac_v1';
   const enc = new TextEncoder();
 
   function getSha256() {
@@ -60,20 +61,32 @@ const BK_AUTH = (() => {
   }
   function loadSession() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
       if (!raw) return null;
       const obj = JSON.parse(raw);
       if (!obj || !obj.sid || !obj.key) return null;
+      if (!localStorage.getItem(STORAGE_KEY)) {
+        try {
+          localStorage.setItem(STORAGE_KEY, raw);
+          localStorage.removeItem(LEGACY_STORAGE_KEY);
+        } catch (_) {}
+      }
       return obj;
     } catch (_) { return null; }
   }
   function saveSession(sid, keyHex, serverTime) {
     const offset = (typeof serverTime === 'number' && isFinite(serverTime))
       ? Math.round(serverTime - Date.now() / 1000) : 0;
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ sid, key: keyHex, offset })); } catch (_) {}
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ sid, key: keyHex, offset }));
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
+    } catch (_) {}
   }
   function clearSession() {
-    try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
+    } catch (_) {}
   }
   function buildHeader(sess, method, rawPath, bodyStr) {
     const ts = Math.floor(Date.now() / 1000) + (Number(sess.offset) || 0);
@@ -81,7 +94,7 @@ const BK_AUTH = (() => {
     const bodyHash = sha256Hex(utf8(bodyStr || ''));
     const canonical = `${method.toUpperCase()}\n${rawPath}\n${ts}\n${nonce}\n${bodyHash}`;
     const sig = hmacHex(sess.key, canonical);
-    return `Bookoo-HMAC sid=${sess.sid}, ts=${ts}, nonce=${nonce}, sig=${sig}`;
+    return `BrewByProxy-HMAC sid=${sess.sid}, ts=${ts}, nonce=${nonce}, sig=${sig}`;
   }
   return { randomHex, hmacHex, pbkdf2Hex, loadSession, saveSession, clearSession, buildHeader };
 })();

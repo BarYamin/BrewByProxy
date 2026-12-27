@@ -498,11 +498,15 @@ class WebPortalServer:
             lines = data.get("logs") or []
             return "200 OK", "text/plain; charset=utf-8", "\n".join(str(x) for x in lines).encode("utf-8")
 
-        if method == "POST" and path == "/api/bookoo/scan":
+        # Backwards-compatible alias: accept legacy /api/bookoo/* alongside canonical /api/scale/*
+        if path.startswith("/api/bookoo/"):
+            path = "/api/scale/" + path[len("/api/bookoo/"):]
+
+        if method == "POST" and path == "/api/scale/scan":
             scales = await self._cb.scan_bookoo()
             return self._json_ok({"scales": scales})
 
-        if method == "POST" and path == "/api/bookoo/bind":
+        if method == "POST" and path == "/api/scale/bind":
             req = self._parse_json(body)
             address = str(req.get("address") or "").strip().upper()
             name = str(req.get("name") or "Scale").strip() or "Scale"
@@ -522,21 +526,21 @@ class WebPortalServer:
                 resp["scale_type"] = scale_type
             return self._json_ok(resp)
 
-        if method == "POST" and path == "/api/bookoo/forget":
+        if method == "POST" and path == "/api/scale/forget":
             await self._cb.forget_bookoo()
             return self._json_ok({"ok": True})
 
-        if method == "POST" and path == "/api/bookoo/tare":
+        if method == "POST" and path == "/api/scale/tare":
             ok = await self._cb.tare_bookoo()
             return self._json_ok({"ok": ok})
 
-        if method == "POST" and path == "/api/bookoo/tare-start":
+        if method == "POST" and path == "/api/scale/tare-start":
             if self._cb.tare_start_bookoo is None:
                 return self._json_err("501 Not Implemented", "Tare + start unavailable")
             ok = await self._cb.tare_start_bookoo()
             return self._json_ok({"ok": ok})
 
-        if method == "POST" and path == "/api/bookoo/settings":
+        if method == "POST" and path == "/api/scale/settings":
             req = self._parse_json(body)
             resp: dict[str, Any] = {"ok": True}
             applied = False
@@ -593,19 +597,19 @@ class WebPortalServer:
                 )
             return self._json_ok(resp)
 
-        if method == "POST" and path == "/api/bookoo/shutdown":
+        if method == "POST" and path == "/api/scale/shutdown":
             if self._cb.shutdown_bookoo is None:
                 return self._json_err("501 Not Implemented", "Shutdown control unavailable")
             ok = await self._cb.shutdown_bookoo()
             return self._json_ok({"ok": ok})
 
-        if method == "POST" and path == "/api/bookoo/mode/refresh":
+        if method == "POST" and path == "/api/scale/mode/refresh":
             if self._cb.refresh_bookoo_mode is None:
                 return self._json_err("501 Not Implemented", "Mode probe unavailable")
             ok = await self._cb.refresh_bookoo_mode()
             return self._json_ok({"ok": ok})
 
-        if method == "POST" and path == "/api/bookoo/mode/switch":
+        if method == "POST" and path == "/api/scale/mode/switch":
             if self._cb.switch_bookoo_mode is None:
                 return self._json_err("501 Not Implemented", "Mode switch unavailable")
             req = self._parse_json(body)
@@ -623,7 +627,7 @@ class WebPortalServer:
             ok = await self._cb.switch_bookoo_mode(mode_val, submode_val)
             return self._json_ok({"ok": ok, "mode": mode_val, "submode": submode_val})
 
-        if method == "POST" and path == "/api/bookoo/mode/visibility":
+        if method == "POST" and path == "/api/scale/mode/visibility":
             req = self._parse_json(body)
             if "mode" in req and "enabled" in req:
                 if self._cb.set_bookoo_mode_enabled is None:
@@ -650,13 +654,13 @@ class WebPortalServer:
             ok = await self._cb.set_bookoo_mode_visibility(arg1, arg2)
             return self._json_ok({"ok": ok, "arg1": arg1, "arg2": arg2})
 
-        if method == "POST" and path == "/api/bookoo/firmware/check":
+        if method == "POST" and path == "/api/scale/firmware/check":
             if self._cb.check_scale_firmware is None:
                 return self._json_err("501 Not Implemented", "Scale firmware check unavailable")
             info = await self._cb.check_scale_firmware()
             return self._json_ok(info)
 
-        if method == "POST" and path == "/api/bookoo/ultra":
+        if method == "POST" and path == "/api/scale/ultra":
             req = self._parse_json(body)
             resp_u: dict[str, Any] = {"ok": True}
             applied_u = False
@@ -711,7 +715,7 @@ class WebPortalServer:
                 )
             return self._json_ok(resp_u)
 
-        if method == "POST" and path == "/api/bookoo/release":
+        if method == "POST" and path == "/api/scale/release":
             if self._cb.release_bookoo is None:
                 return self._json_err("501 Not Implemented", "Release control unavailable")
             req = self._parse_json(body)
@@ -723,7 +727,7 @@ class WebPortalServer:
             rem = await self._cb.release_bookoo(dur)
             return self._json_ok({"ok": True, "released_remaining_s": rem})
 
-        if method == "POST" and path == "/api/bookoo/resume":
+        if method == "POST" and path == "/api/scale/resume":
             if self._cb.resume_bookoo is None:
                 return self._json_err("501 Not Implemented", "Resume control unavailable")
             await self._cb.resume_bookoo()
@@ -879,7 +883,7 @@ class WebPortalServer:
 
     @staticmethod
     def _event_change_key(snap: dict[str, Any]) -> tuple[Any, ...]:
-        bookoo = snap.get("bookoo") or {}
+        bookoo = snap.get("scale") or snap.get("bookoo") or {}
         mini = snap.get("mini") or {}
         ota = snap.get("ota") or {}
         last_shot = snap.get("last_shot") or {}
@@ -1006,7 +1010,7 @@ class WebPortalServer:
                 now = time.monotonic()
                 snap = self._build_event_snapshot(include_uptime=False, include_live=include_live)
                 key = self._event_change_key(snap)
-                bookoo_connected = bool((snap.get("bookoo") or {}).get("connected"))
+                bookoo_connected = bool((snap.get("scale") or snap.get("bookoo") or {}).get("connected"))
                 timer_running = bool((snap.get("mini") or {}).get("timer_running"))
                 live_active = bool(snap.get("active_shot")) or timer_running
 
