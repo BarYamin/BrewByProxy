@@ -80,7 +80,7 @@ class BrewByProxyFlowSmoothingSwitch(_BrewByProxyBaseSwitch):
     _attr_entity_category = EntityCategory.CONFIG
 
     def __init__(self, coordinator: BrewByProxyCoordinator, entry: BrewByProxyConfigEntry) -> None:
-        super().__init__(coordinator, entry, "bookoo_flow_smoothing")
+        super().__init__(coordinator, entry, "scale_flow_smoothing")
 
     @property
     def available(self) -> bool:
@@ -106,7 +106,7 @@ class BrewByProxyReleaseSwitch(_BrewByProxyBaseSwitch):
     _attr_icon = "mdi:bluetooth-off"
 
     def __init__(self, coordinator: BrewByProxyCoordinator, entry: BrewByProxyConfigEntry) -> None:
-        super().__init__(coordinator, entry, "bookoo_release")
+        super().__init__(coordinator, entry, "scale_release")
 
     @property
     def is_on(self) -> bool:
@@ -289,7 +289,7 @@ class BrewByProxyFastStartupSwitch(_BrewByProxyBaseSwitch):
     _attr_entity_category = EntityCategory.CONFIG
 
     def __init__(self, coordinator: BrewByProxyCoordinator, entry: BrewByProxyConfigEntry) -> None:
-        super().__init__(coordinator, entry, "bookoo_fast_startup")
+        super().__init__(coordinator, entry, "scale_fast_startup")
 
     @property
     def available(self) -> bool:
@@ -320,7 +320,7 @@ class BrewByProxyTouchGuardSwitch(_BrewByProxyBaseSwitch):
     _attr_entity_category = EntityCategory.CONFIG
 
     def __init__(self, coordinator: BrewByProxyCoordinator, entry: BrewByProxyConfigEntry) -> None:
-        super().__init__(coordinator, entry, "bookoo_touch_guard")
+        super().__init__(coordinator, entry, "scale_touch_guard")
 
     @property
     def available(self) -> bool:

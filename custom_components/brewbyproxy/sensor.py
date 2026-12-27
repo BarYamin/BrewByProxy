@@ -246,8 +246,8 @@ SENSOR_DESCRIPTIONS: tuple[BrewByProxySensorDescription, ...] = (
         value_fn=lambda d: round(float(_mini(d).get("timer_s", 0.0)), 1),
     ),
     BrewByProxySensorDescription(
-        key="bookoo_battery",
-        translation_key="bookoo_battery",
+        key="scale_battery",
+        translation_key="scale_battery",
         name="Scale battery",
         device_class=SensorDeviceClass.BATTERY,
         state_class=SensorStateClass.MEASUREMENT,

@@ -29,24 +29,24 @@ class BrewByProxyButtonDescription(ButtonEntityDescription):
 
 BUTTON_DESCRIPTIONS: tuple[BrewByProxyButtonDescription, ...] = (
     BrewByProxyButtonDescription(
-        key="bookoo_tare",
-        translation_key="bookoo_tare",
+        key="scale_tare",
+        translation_key="scale_tare",
         name="Tare scale",
         icon="mdi:scale-balance",
         endpoint_path=SCALE_TARE_PATH,
         capability="tare",
     ),
     BrewByProxyButtonDescription(
-        key="bookoo_tare_start",
-        translation_key="bookoo_tare_start",
+        key="scale_tare_start",
+        translation_key="scale_tare_start",
         name="Tare & start timer",
         icon="mdi:timer-play-outline",
         endpoint_path=SCALE_TARE_START_PATH,
         capability="timer",
     ),
     BrewByProxyButtonDescription(
-        key="bookoo_shutdown",
-        translation_key="bookoo_shutdown",
+        key="scale_shutdown",
+        translation_key="scale_shutdown",
         name="Power off scale",
         icon="mdi:power",
         endpoint_path=SCALE_SHUTDOWN_PATH,

@@ -49,8 +49,8 @@ BINARY_SENSOR_DESCRIPTIONS: tuple[BrewByProxyBinarySensorDescription, ...] = (
         is_on_fn=lambda d: bool(_mini(d).get("connected")),
     ),
     BrewByProxyBinarySensorDescription(
-        key="bookoo_connected",
-        translation_key="bookoo_connected",
+        key="scale_connected",
+        translation_key="scale_connected",
         name="Scale connected",
         device_class=BinarySensorDeviceClass.CONNECTIVITY,
         is_on_fn=lambda d: bool(_scale(d).get("connected")),
@@ -81,8 +81,8 @@ BINARY_SENSOR_DESCRIPTIONS: tuple[BrewByProxyBinarySensorDescription, ...] = (
         is_on_fn=lambda d: bool(_mini(d).get("advertising")),
     ),
     BrewByProxyBinarySensorDescription(
-        key="bookoo_released",
-        translation_key="bookoo_released",
+        key="scale_released",
+        translation_key="scale_released",
         name="Scale released for official app",
         icon="mdi:bluetooth-off",
         entity_category=EntityCategory.DIAGNOSTIC,
@@ -90,8 +90,8 @@ BINARY_SENSOR_DESCRIPTIONS: tuple[BrewByProxyBinarySensorDescription, ...] = (
         attrs_fn=lambda d: {"remaining_s": int(_scale(d).get("released_remaining_s") or 0)},
     ),
     BrewByProxyBinarySensorDescription(
-        key="bookoo_bbw_compatible",
-        translation_key="bookoo_bbw_compatible",
+        key="scale_bbw_compatible",
+        translation_key="scale_bbw_compatible",
         name="Scale BBW mode ready",
         icon="mdi:check-decagram-outline",
         capability="modes",

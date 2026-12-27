@@ -255,7 +255,7 @@ def test_home_assistant_gates_mode_and_firmware_entities_on_capabilities() -> No
     ha = Path(__file__).resolve().parents[1] / "custom_components" / "brewbyproxy"
     binary = (ha / "binary_sensor.py").read_text(encoding="utf-8")
     sensor = (ha / "sensor.py").read_text(encoding="utf-8")
-    bbw = binary[binary.index('key="bookoo_bbw_compatible"'):]
+    bbw = binary[binary.index('key="scale_bbw_compatible"'):]
     assert 'capability="modes"' in bbw[: bbw.index("),")]
     for key, cap in (("scale_mode", "modes"), ("scale_firmware", "firmware_check")):
         block = sensor[sensor.index(f'key="{key}"'):]

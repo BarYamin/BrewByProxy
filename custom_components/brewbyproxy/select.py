@@ -45,7 +45,7 @@ class BrewByProxyScaleModeSelect(CoordinatorEntity[BrewByProxyCoordinator], Sele
     def __init__(self, coordinator: BrewByProxyCoordinator, entry: BrewByProxyConfigEntry) -> None:
         super().__init__(coordinator)
         uid_prefix = coordinator.static_mac or entry.entry_id
-        self._attr_unique_id = f"{uid_prefix}_bookoo_scale_mode_select"
+        self._attr_unique_id = f"{uid_prefix}_scale_mode_select"
 
     @property
     def device_info(self):

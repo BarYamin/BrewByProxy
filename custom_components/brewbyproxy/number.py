@@ -82,7 +82,7 @@ class BrewByProxyBuzzerLevelNumber(_BrewByProxyBaseNumber):
     _attr_mode = NumberMode.SLIDER
 
     def __init__(self, coordinator: BrewByProxyCoordinator, entry: BrewByProxyConfigEntry) -> None:
-        super().__init__(coordinator, entry, "bookoo_buzzer_level")
+        super().__init__(coordinator, entry, "scale_buzzer_level")
 
     @property
     def available(self) -> bool:
@@ -110,7 +110,7 @@ class BrewByProxyStandbyMinutesNumber(_BrewByProxyBaseNumber):
     _attr_mode = NumberMode.BOX
 
     def __init__(self, coordinator: BrewByProxyCoordinator, entry: BrewByProxyConfigEntry) -> None:
-        super().__init__(coordinator, entry, "bookoo_standby_minutes")
+        super().__init__(coordinator, entry, "scale_standby_minutes")
 
     @property
     def available(self) -> bool:
