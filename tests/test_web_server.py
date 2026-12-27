@@ -1170,3 +1170,12 @@ def test_header_connection_strip_markup_and_debug_rows() -> None:
     # The phone h1 size must come after the base h1 rule (same specificity: the later rule wins).
     css = (ws._STATIC_DIR / "portal.css").read_text(encoding="utf-8")
     assert css.index("h1 { font-size: 1.25rem") < css.index("h1 { font-size: 1.05rem")
+
+
+def test_portal_exits_live_mode_cleanly_after_empty_flush() -> None:
+    from brewbyproxy.web_server import PORTAL_HTML
+
+    assert "loadShots(" not in PORTAL_HTML
+    assert "const exitedLive = _liveRenderMode;" in PORTAL_HTML
+    assert "renderSelectedShot();" in PORTAL_HTML
+    assert "fetchShotHistory();" in PORTAL_HTML

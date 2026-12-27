@@ -665,13 +665,17 @@ function applyStatus(d) {
     if (d.active_shot && (d.active_shot.state === 'brewing' || d.active_shot.state === 'settling')) {
       renderLiveExtraction(d.active_shot);
     } else {
-      if (_liveRenderMode) {
+      const exitedLive = _liveRenderMode;
+      if (exitedLive) {
         _liveRenderMode = false;
         const hdr = document.getElementById('shotCardTitle');
         if (hdr) hdr.textContent = 'Last Shot & Dial-In';
-        loadShots(true);
       }
-      syncLastShot(d.last_shot || null);
+      const shotChanged = syncLastShot(d.last_shot || null);
+      if (exitedLive && !shotChanged) {
+        renderSelectedShot();
+        fetchShotHistory();
+      }
     }
   } catch (e) {}
 }

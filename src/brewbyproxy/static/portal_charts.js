@@ -576,7 +576,9 @@ function syncLastShot(summary) {
     lastShotIdSeen = sid;
     selectedShotId = sid;
     fetchShotHistory();
+    return true;
   }
+  return false;
 }
 
 async function downloadShotsCsv() {
