@@ -1,3 +1,3 @@
 """BrewByProxy — Headless Raspberry Pi / Linux BLE scale proxy for La Marzocco Linea Mini."""
 
-__version__ = "2.0.1-beta.1"
+__version__ = "2.0.1"
