@@ -937,10 +937,10 @@ async def test_session_triple_tap_chime_suppression_sse_and_ha_event() -> None:
     cc_dir = Path(__file__).resolve().parents[1] / "custom_components" / "brewbyproxy"
     assert "Platform.EVENT" in (cc_dir / "const.py").read_text(encoding="utf-8")
     event_src = (cc_dir / "event.py").read_text(encoding="utf-8")
-    assert "BookooScaleTapEvent" in event_src
+    assert "BrewByProxyScaleTapEvent" in event_src
     assert '"triple_tap"' in event_src
-    assert "BookooTapGesturesSwitch" in (cc_dir / "switch.py").read_text(encoding="utf-8")
-    assert "BookooAutoTareOnCupSwitch" in (cc_dir / "switch.py").read_text(encoding="utf-8")
+    assert "BrewByProxyTapGesturesSwitch" in (cc_dir / "switch.py").read_text(encoding="utf-8")
+    assert "BrewByProxyAutoTareOnCupSwitch" in (cc_dir / "switch.py").read_text(encoding="utf-8")
 
 
 @pytest.mark.asyncio

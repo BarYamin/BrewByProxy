@@ -268,7 +268,7 @@ async def test_persisted_last_battery_restore_live_status_push_and_forget_wipe(t
         / "brewbyproxy"
         / "sensor.py"
     ).read_text(encoding="utf-8")
-    assert 'if not bookoo.get("connected"):\n        return None' in sensor_py
+    assert 'if not scale.get("connected"):\n        return None' in sensor_py
 
 
 @pytest.mark.asyncio

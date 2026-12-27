@@ -215,8 +215,8 @@ async def run_daemon(
         session=session,
         advertise_name=effective_name,
         adapter=adapter,
-        on_bookoo_tare=_relay_tare,
-        on_bookoo_timer=bookoo_client.send_timer,
+        on_scale_tare=_relay_tare,
+        on_scale_timer=bookoo_client.send_timer,
         on_mini_disconnected=lambda: bookoo_client.pause_scanning(20.0),
         on_standby_shutdown=_on_standby_shutdown,
         exclude_disconnect_mac=lambda: bookoo_client.bound_mac,
@@ -337,7 +337,7 @@ async def run_daemon(
         _update_state(state_file, {"keepalive_when_off": enabled})
         log.info(
             "Standby mode set to: %s",
-            "0.00g keepalive (always advertise)" if enabled else "Smart Standby (advertise with BOOKOO)",
+            "0.00g keepalive (always advertise)" if enabled else "Smart Standby (advertise with scale)",
         )
         await lm_server.sync_advertising()
         return enabled
@@ -352,7 +352,7 @@ async def run_daemon(
         session.auto_shutdown_on_standby = enabled
         _update_state(state_file, {"auto_shutdown_on_standby": enabled})
         log.info(
-            "Auto power-off BOOKOO on Linea Mini standby: %s",
+            "Auto power-off scale on Linea Mini standby: %s",
             "ENABLED" if enabled else "DISABLED",
         )
         return enabled
@@ -361,7 +361,7 @@ async def run_daemon(
         session.ready_chime_enabled = bool(enabled)
         _update_state(state_file, {"ready_chime_enabled": session.ready_chime_enabled})
         log.info(
-            "BOOKOO BBW/BBT ready chime: %s",
+            "Scale BBW/BBT ready chime: %s",
             "ENABLED" if session.ready_chime_enabled else "DISABLED",
         )
         return session.ready_chime_enabled
@@ -370,7 +370,7 @@ async def run_daemon(
         session.auto_compatible_mode = bool(enabled)
         _update_state(state_file, {"auto_compatible_mode": session.auto_compatible_mode})
         log.info(
-            "BOOKOO BBW auto-guard (auto-switch to Timing mode): %s",
+            "Scale BBW auto-guard (auto-switch to Timing mode): %s",
             "ENABLED" if session.auto_compatible_mode else "DISABLED",
         )
         if session.auto_compatible_mode and bookoo_client.is_connected:
@@ -383,7 +383,7 @@ async def run_daemon(
             session._tap_detector.reset()
         _update_state(state_file, {"tap_gestures_enabled": session.tap_gestures_enabled})
         log.info(
-            "BOOKOO platter tap gestures: %s",
+            "Platter tap gestures: %s",
             "ENABLED" if session.tap_gestures_enabled else "DISABLED",
         )
         return session.tap_gestures_enabled
@@ -394,7 +394,7 @@ async def run_daemon(
             session._cup_tare_detector.reset()
         _update_state(state_file, {"auto_tare_on_cup": session.auto_tare_on_cup})
         log.info(
-            "BOOKOO auto-tare on glass settled: %s",
+            "Auto-tare on glass settled: %s",
             "ENABLED" if session.auto_tare_on_cup else "DISABLED",
         )
         return session.auto_tare_on_cup
@@ -661,7 +661,7 @@ def cli() -> None:
         "--keepalive-when-off",
         action=argparse.BooleanOptionalAction,
         default=_parse_bool_env("KEEPALIVE_WHEN_OFF", default=True),
-        help="Keep advertising and streaming 0.00g when BOOKOO is off (default: enabled)",
+        help="Keep advertising and streaming 0.00g when scale is off (default: enabled)",
     )
     parser.add_argument(
         "--ble-debug",

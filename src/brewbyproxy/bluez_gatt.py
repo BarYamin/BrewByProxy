@@ -46,19 +46,22 @@ STANDBY_SHUTDOWN_DELAY_SEC = 5.0
 SMART_STANDBY_DISCONNECT_GRACE_SEC = 5.0
 PRIORITY_TX_HOLD_SEC = 0.25
 PRIORITY_FRAME_GAP_SEC = 0.035
-BOOKOO_RELAY_DELAY_SEC = 0.035
+SCALE_RELAY_DELAY_SEC = 0.035
+BOOKOO_RELAY_DELAY_SEC = SCALE_RELAY_DELAY_SEC
 PRIORITY_EAGAIN_RETRIES = 2
 PRIORITY_EAGAIN_BACKOFF_SEC = 0.025
 
 
 class LineaMiniBluezServer:
-    """Runs the BlueZ GATT peripheral & LE advertisement for LMZ-BOOKOO."""
+    """Runs the BlueZ GATT peripheral & LE advertisement for BrewByProxy."""
 
     def __init__(
         self,
         session: BridgeSession,
         advertise_name: str = acaia.DEFAULT_ADVERTISE_NAME,
         adapter: str = "hci0",
+        on_scale_tare: Optional[Callable[[], Awaitable[None]]] = None,
+        on_scale_timer: Optional[Callable[[acaia.TimerAction, bool], Awaitable[None]]] = None,
         on_bookoo_tare: Optional[Callable[[], Awaitable[None]]] = None,
         on_bookoo_timer: Optional[Callable[[acaia.TimerAction, bool], Awaitable[None]]] = None,
         on_mini_disconnected: Optional[Callable[[], None]] = None,
@@ -71,15 +74,15 @@ class LineaMiniBluezServer:
         self._session = session
         self._advertise_name = advertise_name.strip()[:20] or acaia.DEFAULT_ADVERTISE_NAME
         self._adapter_path = f"/org/bluez/{adapter}"
-        self._on_bookoo_tare = on_bookoo_tare
-        self._on_bookoo_timer = on_bookoo_timer
+        self._on_scale_tare = on_scale_tare or on_bookoo_tare
+        self._on_scale_timer = on_scale_timer or on_bookoo_timer
         self._on_mini_disconnected = on_mini_disconnected
         self._on_standby_shutdown = on_standby_shutdown
         self._exclude_disconnect_mac = exclude_disconnect_mac
         self._unidentified_timeout_sec = max(0.0, float(unidentified_timeout_sec))
         self._standby_shutdown_delay_sec = max(0.0, float(standby_shutdown_delay_sec))
         self._smart_standby_disconnect_grace_sec = max(0.0, float(smart_standby_disconnect_grace_sec))
-        self._bookoo_offline_since: Optional[float] = None
+        self._scale_offline_since: Optional[float] = None
 
         self._bus: Optional[MessageBus] = None
         self._adapter_props = None
@@ -157,7 +160,7 @@ class LineaMiniBluezServer:
             elif not want_adv and self._adv_registered:
                 await self._unregister_advertisement_locked()
                 log.info(
-                    "Smart Standby: BOOKOO offline — paused advertising '%s'",
+                    "Smart Standby: scale offline — paused advertising '%s'",
                     self._advertise_name,
                 )
 
@@ -177,7 +180,7 @@ class LineaMiniBluezServer:
         self._adapter_props = adapter_props
         self._adv_mgr = adv_mgr
 
-        # Ensure adapter is powered and has friendly alias set to LMZ-BOOKOO
+        # Ensure adapter is powered and has friendly alias set to advertised name
         await adapter_props.call_set(ADAPTER_IFACE, "Powered", Variant("b", True))
         await adapter_props.call_set(ADAPTER_IFACE, "Alias", Variant("s", self._advertise_name))
         mac_var = await adapter_props.call_get(ADAPTER_IFACE, "Address")
@@ -209,7 +212,7 @@ class LineaMiniBluezServer:
                 await self._register_advertisement_locked()
         else:
             log.info(
-                "Smart Standby: waiting for BOOKOO (or Pairing Mode) before advertising '%s'",
+                "Smart Standby: waiting for scale (or Pairing Mode) before advertising '%s'",
                 self._advertise_name,
             )
 
@@ -439,7 +442,7 @@ class LineaMiniBluezServer:
                 log.error("Failed to re-register advertisement: %s", exc)
 
     async def check_smart_standby_disconnect(self, now: Optional[float] = None) -> bool:
-        """Drops a zombie Linea Mini link if BOOKOO stays offline in Smart Standby."""
+        """Drops a zombie Linea Mini link if the scale stays offline in Smart Standby."""
         ts = time.monotonic() if now is None else now
         if (
             not self._running
@@ -447,25 +450,25 @@ class LineaMiniBluezServer:
             or self._session.should_advertise()
             or self._session.brew_by_time_active
         ):
-            self._bookoo_offline_since = None
+            self._scale_offline_since = None
             return False
-        if self._bookoo_offline_since is None:
-            self._bookoo_offline_since = ts
+        if self._scale_offline_since is None:
+            self._scale_offline_since = ts
             if self._smart_standby_disconnect_grace_sec > 0.0:
                 return False
-        if (ts - self._bookoo_offline_since) < self._smart_standby_disconnect_grace_sec:
+        if (ts - self._scale_offline_since) < self._smart_standby_disconnect_grace_sec:
             return False
-        self._bookoo_offline_since = None
+        self._scale_offline_since = None
         disconnected = await self._disconnect_stale_centrals()
         if disconnected:
             log.info(
-                "Smart Standby: BOOKOO offline for %.0fs — disconnected Linea Mini (%s) so BBW won't stall and BLE radio can reconnect to BOOKOO",
+                "Smart Standby: scale offline for %.0fs — disconnected Linea Mini (%s) so BBW won't stall and BLE radio can reconnect to scale",
                 self._smart_standby_disconnect_grace_sec,
                 ", ".join(disconnected),
             )
         else:
             log.info(
-                "Smart Standby: BOOKOO offline for %.0fs — resetting stale Linea Mini session",
+                "Smart Standby: scale offline for %.0fs — resetting stale Linea Mini session",
                 self._smart_standby_disconnect_grace_sec,
             )
             if self._notify_char is not None:
@@ -524,7 +527,7 @@ class LineaMiniBluezServer:
         log.info("BLE central subscribed to 1E4D notifications")
         if self._standby_shutdown_task and not self._standby_shutdown_task.done():
             self._standby_shutdown_task.cancel()
-            log.info("Cancelled pending BOOKOO standby shutdown (Linea Mini reconnected)")
+            log.info("Cancelled pending scale standby shutdown (Linea Mini reconnected)")
         if self._refresh_adv_task and not self._refresh_adv_task.done():
             self._refresh_adv_task.cancel()
         self._session.on_mini_subscribed()
@@ -546,7 +549,7 @@ class LineaMiniBluezServer:
         if self._standby_shutdown_task and not self._standby_shutdown_task.done():
             self._standby_shutdown_task.cancel()
         self._session.on_mini_unsubscribed()
-        self._bookoo_offline_since = None
+        self._scale_offline_since = None
         self._priority_tx_until = 0.0
         while not self._priority_tx_queue.empty():
             try:
@@ -561,7 +564,7 @@ class LineaMiniBluezServer:
             and self._on_standby_shutdown is not None
         ):
             log.info(
-                "Linea Mini standby detected (LM_STOP_STREAM + disconnect) — powering off BOOKOO in %.0fs unless Mini reconnects",
+                "Linea Mini standby detected (LM_STOP_STREAM + disconnect) — powering off scale in %.0fs unless Mini reconnects",
                 self._standby_shutdown_delay_sec,
             )
             self._standby_shutdown_task = asyncio.create_task(self._standby_shutdown_delayed())
@@ -570,7 +573,7 @@ class LineaMiniBluezServer:
         self._refresh_adv_task = asyncio.create_task(self._refresh_advertisement_after_disconnect())
 
     async def _standby_shutdown_delayed(self) -> None:
-        """Waits briefly after LM_STOP_STREAM + disconnect before powering off BOOKOO."""
+        """Waits briefly after LM_STOP_STREAM + disconnect before powering off the scale."""
         try:
             if self._standby_shutdown_delay_sec > 0:
                 await asyncio.sleep(self._standby_shutdown_delay_sec)
@@ -582,7 +585,7 @@ class LineaMiniBluezServer:
             try:
                 await self._on_standby_shutdown()
             except Exception as exc:
-                log.warning("BOOKOO standby auto-shutdown failed: %s", exc)
+                log.warning("Scale standby auto-shutdown failed: %s", exc)
 
     async def _unidentified_client_watchdog(self) -> None:
         """Disconnects stale BLE centrals that subscribe to 1E4D without sending IDENTIFY."""
@@ -610,7 +613,7 @@ class LineaMiniBluezServer:
                 self._handle_stop_notify()
 
     async def _disconnect_stale_centrals(self) -> list[str]:
-        """Disconnects connected BlueZ Device1 peers on our adapter except the BOOKOO scale."""
+        """Disconnects connected BlueZ Device1 peers on our adapter except the paired scale."""
         if self._bus is None:
             return []
         excluded: Optional[str] = None
@@ -645,7 +648,7 @@ class LineaMiniBluezServer:
             name = str(name_var.value if hasattr(name_var, "value") else (name_var or "")).strip()
             if excluded and addr == excluded:
                 continue
-            if name.upper().startswith("BOOKOO"):
+            if name.upper().startswith(("BOOKOO", "FELICITA")):
                 continue
             try:
                 dev_intro = await self._bus.introspect(BLUEZ_SERVICE, obj_path)
@@ -684,7 +687,7 @@ class LineaMiniBluezServer:
             self._notify_char.send_notification(frame, priority=True)
 
     def push_status_update(self) -> bool:
-        """Pushes a priority MSG_STATUS (0x08) update (e.g. live BOOKOO battery %) to a paired Linea Mini."""
+        """Pushes a priority MSG_STATUS (0x08) update (e.g. live scale battery %) to a paired Linea Mini."""
         frame = self._session.build_status_notification_if_paired()
         if not frame or self._notify_char is None:
             return False
@@ -759,7 +762,7 @@ class LineaMiniBluezServer:
             self._last_rx_repeat_count = 1
             self._last_rx_window_start = now
 
-    async def _delayed_bookoo_relay(self, delay_sec: float, fn: Callable[..., Awaitable[Any]], *args: Any) -> None:
+    async def _delayed_scale_relay(self, delay_sec: float, fn: Callable[..., Awaitable[Any]], *args: Any) -> None:
         if delay_sec > 0.0:
             await asyncio.sleep(delay_sec)
         await fn(*args)
@@ -771,14 +774,14 @@ class LineaMiniBluezServer:
             self._unidentified_watchdog_task.cancel()
         if actions.notify_frames:
             self._enqueue_priority_frames(actions.notify_frames)
-        relay_delay = BOOKOO_RELAY_DELAY_SEC if actions.notify_frames else 0.0
-        if actions.send_bookoo_tare and self._on_bookoo_tare:
-            asyncio.create_task(self._delayed_bookoo_relay(relay_delay, self._on_bookoo_tare))
-        if actions.send_bookoo_timer is not None and self._on_bookoo_timer:
+        relay_delay = SCALE_RELAY_DELAY_SEC if actions.notify_frames else 0.0
+        if actions.send_bookoo_tare and self._on_scale_tare:
+            asyncio.create_task(self._delayed_scale_relay(relay_delay, self._on_scale_tare))
+        if actions.send_bookoo_timer is not None and self._on_scale_timer:
             asyncio.create_task(
-                self._delayed_bookoo_relay(
+                self._delayed_scale_relay(
                     relay_delay,
-                    self._on_bookoo_timer,
+                    self._on_scale_timer,
                     actions.send_bookoo_timer,
                     actions.reset_before_start,
                 )

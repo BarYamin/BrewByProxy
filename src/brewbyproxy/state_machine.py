@@ -54,7 +54,7 @@ CUP_BRIDGE_TARE_WINDOW_SEC = 2.5
 
 @dataclass
 class BridgeActions:
-    """Frames to notify to Linea Mini + optional commands to relay to BOOKOO."""
+    """Frames to notify to Linea Mini + optional commands to relay to the physical scale."""
 
     notify_frames: list[bytes] = field(default_factory=list)
     send_bookoo_tare: bool = False
@@ -63,7 +63,7 @@ class BridgeActions:
 
 
 class BridgeSession:
-    """Manages Linea Mini Acaia protocol session + BOOKOO freshness gating."""
+    """Manages Linea Mini Acaia protocol session + physical scale freshness gating."""
 
     def __init__(
         self,
@@ -90,7 +90,7 @@ class BridgeSession:
         self._timer_accumulated_sec = 0.0
         self._timer_started_at = 0.0
 
-        # Live BOOKOO source state & Smart Standby controls
+        # Live BLE scale source state & Smart Standby controls
         self.weight_grams = 0.0
         self.flow_gps = 0.0
         self.battery_percent = DEFAULT_BATTERY_PERCENT
@@ -448,7 +448,7 @@ class BridgeSession:
             self._cup_tared = True
             self._tap_detector.reset()
             log.info(
-                "Auto-tare: glass settled (+%.1fg, scale=%.1fg) -> sending TARE to BOOKOO",
+                "Auto-tare: glass settled (+%.1fg, scale=%.1fg) -> sending TARE to scale",
                 cup_evt.cup_grams,
                 cup_evt.settled_grams,
             )
@@ -463,7 +463,7 @@ class BridgeSession:
                 self._first_drop_saw_zero = False
                 self._apply_timer(acaia.TimerAction.START)
                 log.info(
-                    "First drop detected (%.2fg >= %.1fg) -> starting BOOKOO timer",
+                    "First drop detected (%.2fg >= %.1fg) -> starting scale timer",
                     m.grams,
                     self.first_drop_threshold_g,
                 )
@@ -705,7 +705,7 @@ class BridgeSession:
                 now = self._clock()
                 if not self.is_weight_fresh() and not self.should_emit_zero_keepalive() and not self._bbt_synth.active:
                     log.warning(
-                        "BOOKOO offline — ignoring Linea Mini TARE (not ACKing without live scale)"
+                        "Scale offline — ignoring Linea Mini TARE (not ACKing without live scale)"
                     )
                     continue
                 if self._is_brew_cycle_active(now) and self._brew_cycle_tare_done:
@@ -735,11 +735,11 @@ class BridgeSession:
                     self.shot_tracker.on_tare()
                 if already_zeroed:
                     log.info(
-                        "Skip BOOKOO TARE: scale already at %.2fg (stable) — ACKed Linea Mini",
+                        "Skip scale TARE: scale already at %.2fg (stable) — ACKed Linea Mini",
                         self.weight_grams,
                     )
                 else:
-                    log.info("Relay: Linea Mini TARE -> BOOKOO")
+                    log.info("Relay: Linea Mini TARE -> scale")
                     self.weight_grams = 0.0
                     self.flow_gps = 0.0
                     self.is_stable = True
@@ -768,7 +768,7 @@ class BridgeSession:
                     )
                     if not self.is_weight_fresh() and not self.should_emit_zero_keepalive() and not can_bbt_offline:
                         log.warning(
-                            "BOOKOO offline — ignoring Linea Mini TIMER START (%s, not ACKing without live scale)",
+                            "Scale offline — ignoring Linea Mini TIMER START (%s, not ACKing without live scale)",
                             cmd.source,
                         )
                         continue
@@ -826,7 +826,7 @@ class BridgeSession:
                         and not self._bbt_synth.active
                     ):
                         log.info(
-                            "BOOKOO offline — ignoring Linea Mini TIMER STOP (%s, no active brew cycle)",
+                            "Scale offline — ignoring Linea Mini TIMER STOP (%s, no active brew cycle)",
                             cmd.source,
                         )
                         continue
@@ -855,7 +855,7 @@ class BridgeSession:
                         self._first_drop_saw_zero = False
                         self._apply_timer(acaia.TimerAction.RESET)
                         log.info(
-                            "Relay: Linea Mini TIMER STOP (%s, empty flush %.1fs / %.1fg) -> BOOKOO RESET",
+                            "Relay: Linea Mini TIMER STOP (%s, empty flush %.1fs / %.1fg) -> scale RESET",
                             cmd.source,
                             flush_dur,
                             flush_max_g,
@@ -888,7 +888,7 @@ class BridgeSession:
                         self._apply_timer(acaia.TimerAction.RESET)
                     self._apply_timer(cmd.action)
                     log.info(
-                        "Relay: Linea Mini TIMER %s (%s) -> BOOKOO",
+                        "Relay: Linea Mini TIMER %s (%s) -> scale",
                         cmd.action.label,
                         cmd.source,
                     )
@@ -949,7 +949,7 @@ class BridgeSession:
         return actions
 
     def effective_stream_interval_ms(self) -> int:
-        """Uses full requested rate (e.g. 20 Hz) with live BOOKOO or active BBT, 5 Hz during 0.00g idle keepalive."""
+        """Uses full requested rate (e.g. 20 Hz) with live scale or active BBT, 5 Hz during 0.00g idle keepalive."""
         if self.is_weight_fresh() or self._bbt_synth.active:
             return self.stream_interval_ms
         return max(self.stream_interval_ms, IDLE_KEEPALIVE_INTERVAL_MS)
