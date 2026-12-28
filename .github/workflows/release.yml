@@ -115,3 +115,16 @@ jobs:
               --latest \
               --notes-file release_notes.md
           fi
+
+      - name: Prune superseded beta releases
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          IS_PRE: ${{ steps.meta.outputs.prerelease }}
+        run: |
+          python3 packaging/prune-beta-releases.py \
+            --tag "${TAG}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --prerelease "${IS_PRE}" \
+            --keep-betas 2
