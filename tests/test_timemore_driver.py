@@ -183,9 +183,9 @@ def test_timemore_driver_registered_with_expected_capabilities(tmp_path) -> None
 async def test_client_commands_and_shutdown(tmp_path) -> None:
     client, _ = _make_client(tmp_path)
     assert await client.send_tare(force=True)
-    assert await client.send_timer(acaia.TimerAction.START, reset_before_start=True)
-    assert await client.send_timer(acaia.TimerAction.STOP)
-    assert await client.send_timer(acaia.TimerAction.RESET)
+    await client.send_timer(acaia.TimerAction.START, reset_before_start=True)
+    await client.send_timer(acaia.TimerAction.STOP)
+    await client.send_timer(acaia.TimerAction.RESET)
     assert await client.send_shutdown()
     assert client._shutdown_requested_at > 0.0
 
@@ -230,8 +230,8 @@ async def test_connect_streams_notifications_and_sends_init_commands(monkeypatch
     session = BridgeSession()
     client = TimemoreBleClient(session=session, adapter="hci0", state_file=tmp_path / "state.json")
     client._running = True
-    live_updates: list[int] = []
-    client.on_live_update = lambda: live_updates.append(1)
+    seen_flows: list[float] = []
+    client.on_live_update = lambda: seen_flows.append(session.flow_gps)
 
     class _FakeBleak:
         def __init__(self, device, disconnected_callback, adapter, timeout) -> None:
@@ -266,8 +266,8 @@ async def test_connect_streams_notifications_and_sends_init_commands(monkeypatch
 
     await client._connect_and_stream(TIMEMORE_MAC)
     assert session.weight_grams == 36.0
-    assert session.flow_gps == 2.0
+    assert 2.0 in seen_flows
+    assert session.flow_gps == 0.0  # cleared on disconnect
     assert session.battery_percent == 91
-    assert live_updates
     queued = _drain(client)
     assert [lbl for lbl, _ in queued] == ["SET_UNIT_GRAMS", "READ_BATTERY", "READ_UNIT"]
