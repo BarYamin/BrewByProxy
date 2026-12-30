@@ -655,61 +655,21 @@ rm -rf "${{LEGACY_STATE_DIR}}" "${{LEGACY_INSTALL_DIR}}"
     assert not legacy_env.exists()
 
 
-def _build_synthetic_dfu_zip(fw_version: int) -> bytes:
-    import io
-    import zipfile
-
-    def _varint(n: int) -> bytes:
-        out = bytearray()
-        while True:
-            b = n & 0x7F
-            n >>= 7
-            if n:
-                out.append(b | 0x80)
-            else:
-                out.append(b)
-                return bytes(out)
-
-    def _len_field(fn: int, payload: bytes) -> bytes:
-        return bytes([(fn << 3) | 2]) + _varint(len(payload)) + payload
-
-    # InitCommand.fw_version (field 1, varint)
-    init_cmd = bytes([(1 << 3) | 0]) + _varint(fw_version)
-    # Command.init (field 2, bytes)
-    cmd = _len_field(2, init_cmd)
-    # SignedCommand.command (field 1, bytes)
-    signed = _len_field(1, cmd)
-    # Packet.signed_command (field 2, bytes)
-    pkt = _len_field(2, signed)
-
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as zf:
-        zf.writestr("application.dat", pkt)
-        zf.writestr("manifest.json", '{"manifest":{"application":{"dat_file":"application.dat"}}}')
-    return buf.getvalue()
-
-
 async def test_scale_firmware_checker_mini_ultra_etag_and_portal_endpoint() -> None:
     import json
     from brewbyproxy.scales.bookoo.firmware import (
         MINI_VERSION_API_URL,
         ScaleFirmwareChecker,
-        ULTRA_DFU_ZIP_URL,
+        ULTRA_VERSION_API_URL,
         _https_get_ipv4,
-        parse_dfu_fw_version,
     )
     from brewbyproxy.web.server import PortalCallbacks, WebPortalServer
 
-    # 1. Host allow-list rejects untrusted URLs
+    # 1. Host allow-list rejects untrusted URLs (and old CDN host)
     with pytest.raises(ValueError, match="Disallowed"):
         _https_get_ipv4("https://evil.example.com/firmware.zip", 1024)
 
-    # 2. Synthetic Nordic DFU protobuf parsing matches 151 & 405
-    ultra_zip = _build_synthetic_dfu_zip(405)
-    assert parse_dfu_fw_version(ultra_zip) == 405
-    assert parse_dfu_fw_version(_build_synthetic_dfu_zip(151)) == 151
-
-    # 3. Mini JSON API + update detection (1.4.3 -> 1.5.1) + Ultra 304 ETag caching
+    # 2. Mini & Ultra JSON API + update detection (1.4.3 -> 1.5.1, 4.0.0 -> 4.0.5) + 304 ETag caching
     now = [500.0]
     calls: list[tuple[str, str | None]] = []
     persisted: list[tuple[str | None, int | None, str | None]] = []
@@ -730,10 +690,22 @@ async def test_scale_firmware_checker_mini_ultra_etag_and_portal_endpoint() -> N
                 }
             ).encode("utf-8")
             return 200, body, {}
-        if url == ULTRA_DFU_ZIP_URL:
+        if url == ULTRA_VERSION_API_URL:
             if etag == '"etag-405"':
                 return 304, b"", {"etag": '"etag-405"'}
-            return 200, ultra_zip, {"etag": '"etag-405"', "last-modified": "Thu, 17 Dec 2026 02:35:00 GMT"}
+            body = json.dumps(
+                {
+                    "success": True,
+                    "data": [
+                        {
+                            "device": "weight_ultra_scale",
+                            "version": "v4.0.5",
+                            "content_en": "1. Improved weight sampling and flow rate calculations.",
+                        }
+                    ],
+                }
+            ).encode("utf-8")
+            return 200, body, {"etag": '"etag-405"', "last-modified": "Thu, 17 Dec 2026 02:35:00 GMT"}
         return 404, b"", {}
 
     checker = ScaleFirmwareChecker(
@@ -759,17 +731,18 @@ async def test_scale_firmware_checker_mini_ultra_etag_and_portal_endpoint() -> N
     st2 = checker.get_status()
     assert st2["update_available"] is False
 
-    # Ultra scale 4.0.0 -> 4.0.5 via DFU zip, then 304 ETag hit preserves cached 4.0.5
+    # Ultra scale 4.0.0 -> 4.0.5 via public JSON API with release notes, then 304 ETag hit preserves cached 4.0.5
     checker.record_scale_info("ultra", 400, "4.0.0")
     st_u1 = await checker.check_now("ultra")
     assert st_u1["latest_version"] == "4.0.5"
     assert st_u1["latest_raw"] == 405
     assert st_u1["update_available"] is True
-    assert st_u1["source"] == "bookoo_dfu"
+    assert "Improved weight sampling" in (st_u1["release_notes"] or "")
+    assert st_u1["source"] == "bookoo_api"
 
     now[0] += 100.0
     st_u2 = await checker.check_now("ultra")
-    assert calls[-1] == (ULTRA_DFU_ZIP_URL, '"etag-405"')
+    assert calls[-1] == (ULTRA_VERSION_API_URL, '"etag-405"')
     assert st_u2["latest_version"] == "4.0.5"
     assert st_u2["last_checked_ago_s"] == 0
 

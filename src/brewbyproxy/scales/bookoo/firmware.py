@@ -1,9 +1,8 @@
 """Read-only BOOKOO scale firmware update checker (Mini & Ultra) using official public endpoints.
 
-Queries BOOKOO's public, unauthenticated version endpoints politely (at most every 6 hours or on demand):
-- BOOKOO Mini:  ``getDeviceVersionData?device=weight`` (4 KB JSON with version + English release notes).
-- BOOKOO Ultra: Nordic DFU ``application.dat`` ``InitCommand.fw_version`` header inside
-  ``bk_scale_ultra_dfu_application.zip`` (cached via ``ETag`` / ``If-Modified-Since``).
+Queries BOOKOO's public, unauthenticated JSON version endpoint politely (at most every 6 hours or on demand):
+- BOOKOO Mini:  ``getDeviceVersionData?device=weight`` (~4 KB JSON with version + English release notes).
+- BOOKOO Ultra: ``getDeviceVersionData?device=weight_ultra_scale`` (~4 KB JSON with version + English release notes).
 
 Flashing is never performed by the bridge; users are prompted to click "Release BOOKOO (5 min)" and
 update safely via the official BOOKOO N mobile app.
@@ -13,7 +12,6 @@ from __future__ import annotations
 
 import asyncio
 import http.client
-import io
 import json
 import logging
 import re
@@ -21,31 +19,23 @@ import socket
 import ssl
 import time
 import urllib.parse
-import zipfile
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
 
 log = logging.getLogger(__name__)
 
-MINI_VERSION_API_URL = (
-    "https://fc-mp-d61a1c4c-17a4-4923-a396-240ec3c1c2b7.next.bspapp.com"
-    "/getDeviceVersionData?device=weight"
-)
-ULTRA_DFU_ZIP_URL = (
-    "https://mp-d61a1c4c-17a4-4923-a396-240ec3c1c2b7.cdn.bspapp.com"
-    "/scale_ultra_device_version/latest/bk_scale_ultra_dfu_application.zip"
-)
-ALLOWED_HOSTS = frozenset(
-    {
-        "fc-mp-d61a1c4c-17a4-4923-a396-240ec3c1c2b7.next.bspapp.com",
-        "mp-d61a1c4c-17a4-4923-a396-240ec3c1c2b7.cdn.bspapp.com",
-    }
-)
+BOOKOO_VERSION_API_HOST = "fc-mp-d61a1c4c-17a4-4923-a396-240ec3c1c2b7.next.bspapp.com"
+MINI_VERSION_API_URL = f"https://{BOOKOO_VERSION_API_HOST}/getDeviceVersionData?device=weight"
+ULTRA_VERSION_API_URL = f"https://{BOOKOO_VERSION_API_HOST}/getDeviceVersionData?device=weight_ultra_scale"
+MODEL_VERSION_API_URLS: dict[str, str] = {
+    "mini": MINI_VERSION_API_URL,
+    "ultra": ULTRA_VERSION_API_URL,
+}
+ALLOWED_HOSTS = frozenset({BOOKOO_VERSION_API_HOST})
 
 HTTP_TIMEOUT_SEC = 10.0
 POLL_INTERVAL_SEC = 6 * 3600
 MAX_API_BYTES = 256 * 1024
-MAX_DFU_ZIP_BYTES = 512 * 1024
 USER_AGENT = "brewbyproxy-scale-fw-check"
 
 _VER_RE = re.compile(r"v?(\d+)\.(\d+)\.(\d+)")
@@ -85,92 +75,8 @@ def is_newer_version(
     return False
 
 
-def _decode_protobuf_fields(data: bytes) -> list[tuple[int, int, Any]]:
-    """Minimal protobuf wire decoder (varint + length-delimited) for 142-byte Nordic DFU InitCommand."""
-    out: list[tuple[int, int, Any]] = []
-    i = 0
-    n = len(data)
-    while i < n:
-        tag = data[i]
-        i += 1
-        fn, wt = tag >> 3, tag & 7
-        if fn == 0:
-            break
-        if wt == 0:
-            val = 0
-            shift = 0
-            while i < n:
-                b = data[i]
-                i += 1
-                val |= (b & 0x7F) << shift
-                if not (b & 0x80):
-                    break
-                shift += 7
-                if shift > 63:
-                    return out
-            out.append((fn, wt, val))
-        elif wt == 2:
-            ln = 0
-            shift = 0
-            while i < n:
-                b = data[i]
-                i += 1
-                ln |= (b & 0x7F) << shift
-                if not (b & 0x80):
-                    break
-                shift += 7
-                if shift > 35:
-                    return out
-            if i + ln > n:
-                break
-            out.append((fn, wt, data[i : i + ln]))
-            i += ln
-        else:
-            break
-    return out
-
-
-def parse_dfu_fw_version(zip_bytes: bytes) -> Optional[int]:
-    """Extracts ``InitCommand.fw_version`` from a Nordic DFU zip's ``application.dat``."""
-    try:
-        with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
-            dat_name = next((n for n in zf.namelist() if n.endswith(".dat")), None)
-            if not dat_name:
-                return None
-            info = zf.getinfo(dat_name)
-            if info.file_size <= 0 or info.file_size > 4096:
-                return None
-            dat = zf.read(dat_name)
-    except Exception:
-        return None
-
-    # Packet -> signed_command (field 2) or command (field 1) -> command (field 1) -> init (field 2) -> fw_version (field 1)
-    def _extract_init_fw(cmd_bytes: bytes) -> Optional[int]:
-        for fn, wt, val in _decode_protobuf_fields(cmd_bytes):
-            if fn == 2 and wt == 2:
-                for ifn, iwt, ival in _decode_protobuf_fields(val):
-                    if ifn == 1 and iwt == 0 and isinstance(ival, int) and 0 < ival < 10000:
-                        return ival
-        return None
-
-    for fn, wt, val in _decode_protobuf_fields(dat):
-        if wt != 2:
-            continue
-        if fn == 1:
-            fw = _extract_init_fw(val)
-            if fw is not None:
-                return fw
-        elif fn == 2:
-            for sfn, swt, sval in _decode_protobuf_fields(val):
-                if sfn == 1 and swt == 2:
-                    fw = _extract_init_fw(sval)
-                    if fw is not None:
-                        return fw
-    return None
-
-
-def parse_mini_version_json(payload: bytes) -> Optional[tuple[str, int, str]]:
-    """Parses BOOKOO ``getDeviceVersionData?device=weight`` JSON into ``(version, raw, notes_en)``."""
+def parse_version_json(payload: bytes) -> Optional[tuple[str, int, str]]:
+    """Parses BOOKOO ``getDeviceVersionData`` JSON into ``(version, raw, notes_en)``."""
     try:
         obj = json.loads(payload.decode("utf-8"))
     except Exception:
@@ -188,6 +94,10 @@ def parse_mini_version_json(payload: bytes) -> Optional[tuple[str, int, str]]:
     raw = version_tuple_to_raw(ver_t)
     notes = str(item.get("content_en") or item.get("content") or "").strip()
     return ver_str, raw, notes
+
+
+# Backwards-compatible alias
+parse_mini_version_json = parse_version_json
 
 
 class _IPv4HTTPSConnection(http.client.HTTPSConnection):
@@ -291,7 +201,7 @@ class ScaleFirmwareChecker:
         poll_interval_sec: float = POLL_INTERVAL_SEC,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        self._model: Optional[str] = initial_model if initial_model in ("mini", "ultra") else None
+        self._model: Optional[str] = initial_model if initial_model in MODEL_VERSION_API_URLS else None
         self._installed_raw: Optional[int] = int(initial_raw) if initial_raw is not None else None
         self._installed_version: Optional[str] = str(initial_version) if initial_version else None
         self._on_changed = on_scale_info_changed
@@ -299,8 +209,7 @@ class ScaleFirmwareChecker:
         self._poll_interval = max(60.0, float(poll_interval_sec))
         self._clock = clock
         self._caches: dict[str, _ModelCache] = {
-            "mini": _ModelCache(),
-            "ultra": _ModelCache(),
+            model: _ModelCache() for model in MODEL_VERSION_API_URLS
         }
         self._checking = False
         self._check_lock = asyncio.Lock()
@@ -312,7 +221,7 @@ class ScaleFirmwareChecker:
         raw_u16: Optional[int],
         version: Optional[str],
     ) -> None:
-        norm_model = model if model in ("mini", "ultra") else self._model
+        norm_model = model if model in self._caches else self._model
         norm_raw = int(raw_u16) if raw_u16 is not None else self._installed_raw
         norm_ver = str(version).strip() if version else (
             format_raw_version(norm_raw) if norm_raw is not None else self._installed_version
@@ -373,22 +282,26 @@ class ScaleFirmwareChecker:
             return
 
     async def check_now(self, model: Optional[str] = None) -> dict[str, Any]:
-        target = model if model in ("mini", "ultra") else self._model
+        target = model if model in self._caches else self._model
         if target not in self._caches:
             return self.get_status()
+        api_url = MODEL_VERSION_API_URLS[target]
         async with self._check_lock:
             self._checking = True
             cache = self._caches[target]
             try:
-                if target == "mini":
-                    status, body, hdrs = await asyncio.to_thread(
-                        self._fetcher,
-                        MINI_VERSION_API_URL,
-                        MAX_API_BYTES,
-                    )
-                    if status != 200:
-                        raise RuntimeError(f"HTTP {status} from BOOKOO version API")
-                    parsed = parse_mini_version_json(body)
+                status, body, hdrs = await asyncio.to_thread(
+                    self._fetcher,
+                    api_url,
+                    MAX_API_BYTES,
+                    etag=cache.etag,
+                    last_modified=cache.last_modified,
+                )
+                if status == 304 and cache.latest_raw is not None:
+                    cache.checked_at = self._clock()
+                    cache.last_error = None
+                elif status == 200:
+                    parsed = parse_version_json(body)
                     if parsed is None:
                         raise RuntimeError("Unexpected BOOKOO version API payload")
                     ver_str, raw, notes = parsed
@@ -396,35 +309,12 @@ class ScaleFirmwareChecker:
                     cache.latest_raw = raw
                     cache.release_notes = notes
                     cache.source = "bookoo_api"
+                    cache.etag = hdrs.get("etag") or cache.etag
+                    cache.last_modified = hdrs.get("last-modified") or cache.last_modified
                     cache.checked_at = self._clock()
                     cache.last_error = None
                 else:
-                    status, body, hdrs = await asyncio.to_thread(
-                        self._fetcher,
-                        ULTRA_DFU_ZIP_URL,
-                        MAX_DFU_ZIP_BYTES,
-                        etag=cache.etag,
-                        last_modified=cache.last_modified,
-                    )
-                    if status == 304 and cache.latest_raw is not None:
-                        cache.checked_at = self._clock()
-                        cache.last_error = None
-                    elif status == 200:
-                        fw_raw = parse_dfu_fw_version(body)
-                        if fw_raw is None:
-                            raise RuntimeError("Could not parse Ultra DFU firmware version")
-                        cache.latest_raw = fw_raw
-                        cache.latest_version = format_raw_version(fw_raw)
-                        cache.release_notes = (
-                            "Latest official BOOKOO Themis Ultra firmware available in the BOOKOO N app."
-                        )
-                        cache.source = "bookoo_dfu"
-                        cache.etag = hdrs.get("etag") or cache.etag
-                        cache.last_modified = hdrs.get("last-modified") or cache.last_modified
-                        cache.checked_at = self._clock()
-                        cache.last_error = None
-                    else:
-                        raise RuntimeError(f"HTTP {status} from BOOKOO Ultra DFU CDN")
+                    raise RuntimeError(f"HTTP {status} from BOOKOO version API")
             except Exception as exc:
                 cache.last_error = str(exc)
                 log.debug("BOOKOO scale firmware check (%s) failed: %s", target, exc)
@@ -439,7 +329,7 @@ class ScaleFirmwareChecker:
         live_raw: Optional[int] = None,
         live_version: Optional[str] = None,
     ) -> dict[str, Any]:
-        model = live_model if live_model in ("mini", "ultra") else self._model
+        model = live_model if live_model in self._caches else self._model
         inst_raw = live_raw if live_raw is not None else self._installed_raw
         inst_ver = live_version or self._installed_version
         if not inst_ver and inst_raw is not None:
