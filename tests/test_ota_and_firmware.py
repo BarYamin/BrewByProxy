@@ -568,7 +568,7 @@ def test_deb_packaging_replaces_bookoo_lm_pi_and_migrates_legacy_artifacts(tmp_p
     assert "Provides: bookoo-lm-pi" in build_deb
     assert "/opt/brewbyproxy/brewbyproxy.env.example" in build_deb
     assert "DEBIAN/conffiles" not in build_deb
-    ota_src = (repo_root / "src" / "brewbyproxy" / "ota_updater.py").read_text(encoding="utf-8")
+    ota_src = (repo_root / "src" / "brewbyproxy" / "system" / "ota.py").read_text(encoding="utf-8")
     assert "--force-confdef" in ota_src and "--force-confold" in ota_src
 
     # Exercise the exact postinst legacy migration & cleanup logic in an isolated tmp_path
