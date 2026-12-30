@@ -79,7 +79,8 @@ def test_advertisement_matching_excludes_virtual_scales() -> None:
 
 def test_felicita_driver_is_registered_without_bookoo_only_capabilities() -> None:
     assert scale_registry.get_driver("felicita") is FELICITA_DRIVER
-    assert scale_registry.scale_type_choices() == ("auto", "bookoo", "felicita")
+    assert "felicita" in scale_registry.scale_type_choices()
+    assert scale_registry.scale_type_choices()[0] == "auto"
     assert FELICITA_DRIVER.client_cls is FelicitaBleClient
     assert FelicitaBleClient.CAPABILITIES is FELICITA_CAPABILITIES
     caps = FELICITA_CAPABILITIES.to_dict()
@@ -93,7 +94,8 @@ def test_auto_resolves_felicita_from_state_and_legacy_state_stays_bookoo(tmp_pat
     state = tmp_path / "state.json"
     state.write_text(json.dumps({"bookoo_mac": FELICITA_MAC, "scale_type": "felicita"}), encoding="utf-8")
     assert scale_registry.resolve_scale_type("auto", state) == "felicita"
-    assert scale_registry.resolve_scan_types("auto", "felicita") == ("bookoo", "felicita")
+    assert "felicita" in scale_registry.resolve_scan_types("auto", "felicita")
+    assert "bookoo" in scale_registry.resolve_scan_types("auto", "felicita")
     assert scale_registry.resolve_scan_types("felicita", "felicita") == ("felicita",)
     # A Felicita bound before scale types existed has no scale_type: pin SCALE_TYPE=felicita then.
     state.write_text(json.dumps({"bookoo_mac": FELICITA_MAC}), encoding="utf-8")

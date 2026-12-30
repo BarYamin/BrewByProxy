@@ -64,9 +64,11 @@ def _ensure_builtins_loaded() -> None:
     _BUILTINS_LOADED = True
     from .bookoo_client import BOOKOO_DRIVER
     from .felicita_client import FELICITA_DRIVER
+    from .timemore_client import TIMEMORE_DRIVER
 
     register_driver(BOOKOO_DRIVER)
     register_driver(FELICITA_DRIVER)
+    register_driver(TIMEMORE_DRIVER)
 
 
 def get_driver(scale_type: str) -> ScaleDriver:

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Timemore Black Mirror Dot (`TES017`) & Basic 3 Link (`TES016`) scale driver (`timemore_protocol.py`, `timemore_client.py`):** Implemented from TIMEMORE's official [open-scale-protocol](https://github.com/TIMEMORE-COFFEE/open-scale-protocol) (`0xFFF0` / `0xFFF1` / `0xFFF2`, `0xA55A` framing with CRC-16/IBM; `SCALE_TYPE=timemore` or discovered automatically under `auto`). Supports 10 Hz weight, native flow & timer, battery, tare, timer start/stop/reset, remote power-off (`0x0B`), auto-shutdown on Linea Mini standby, app release, automatic grams enforcement on connect, and Brew-by-Weight safety drops on non-gram (`oz`) or overload frames.
+- **Supported Scales & Validation Status table (`README.md`):** Clearly documents every supported scale, its `SCALE_TYPE`, capabilities, and hardware validation status (marking BOOKOO Mini as hardware-validated by `@BarYamin`, Felicita Arc as validated by `@thiesschneider`, and spec-based drivers as awaiting community hardware confirmation).
+
 ### Changed
 - **Scale-agnostic unpaired default (`scale_registry.py`, `scale_base.py`, `main.py`, `portal_core.js`):** When `SCALE_TYPE=auto` and no scale is paired (or after clicking **Forget Scale**), the bridge now runs a neutral `UnboundScaleClient` (`scale_type="none"`, `display_name="Scale"`, all brand-specific capabilities hidden) instead of defaulting to `"bookoo"`. Portal scans still discover all registered scale drivers and seamlessly switch backends on pair; legacy pre-v2.0.0 `state.json` files with a bound MAC and no `scale_type` still resolve to `"bookoo"` for backwards compatibility.
 - **Automatic beta release pruning (`release.yml`, `packaging/prune-beta-releases.py`):** Automatically prunes older beta GitHub Releases (keeping the latest 2 during a beta cycle and removing all superseded prereleases when a stable release publishes, without deleting protected git tags).

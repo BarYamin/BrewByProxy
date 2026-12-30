@@ -648,7 +648,7 @@ class LineaMiniBluezServer:
             name = str(name_var.value if hasattr(name_var, "value") else (name_var or "")).strip()
             if excluded and addr == excluded:
                 continue
-            if name.upper().startswith(("BOOKOO", "FELICITA")):
+            if name.upper().startswith(("BOOKOO", "FELICITA", "TIMEMORE", "TES017", "TES016")):
                 continue
             try:
                 dev_intro = await self._bus.introspect(BLUEZ_SERVICE, obj_path)

@@ -11,19 +11,32 @@
 # BrewByProxy
 
 > [!IMPORTANT]
-> **Unofficial Community Project:** This is an independent, clean-room open-source interoperability project and is **not affiliated with, endorsed by, or supported by La Marzocco, Acaia, BOOKOO, or Felicita**. All product names and trademarks belong to their respective owners.
+> **Unofficial Community Project:** This is an independent, clean-room open-source interoperability project and is **not affiliated with, endorsed by, or supported by La Marzocco, Acaia, BOOKOO, Felicita, or Timemore**. All product names and trademarks belong to their respective owners.
 >
 > **Safety & Warranty:** Provided **"AS-IS"** under the MIT License without warranty of any kind. Never leave your espresso machine unattended while brewing — especially when using experimental features such as Brew-by-Time.
 
-**BrewByProxy** *(formerly `bookoo-lm-pi`)* is an always-on, headless Raspberry Pi / Linux Bluetooth Low Energy (BLE) scale proxy that connects third-party espresso scales (**BOOKOO Mini / Ultra** and **Felicita Arc / Incline / Parallel**, with an [extensible multi-scale driver architecture](docs/ADDING_A_SCALE_DRIVER.md)) directly to a **La Marzocco Linea Mini** Brew-by-Weight (BBW) gateway — complete with a built-in Web Portal, shot telemetry & dial-in analysis, platter gestures, and a native HACS Home Assistant integration.
+**BrewByProxy** *(formerly `bookoo-lm-pi`)* is an always-on, headless Raspberry Pi / Linux Bluetooth Low Energy (BLE) scale proxy that connects third-party espresso scales (**BOOKOO**, **Felicita**, and **Timemore**, with an [extensible multi-scale driver architecture](docs/ADDING_A_SCALE_DRIVER.md)) directly to a **La Marzocco Linea Mini** Brew-by-Weight (BBW) gateway — complete with a built-in Web Portal, shot telemetry & dial-in analysis, platter gestures, and a native Home Assistant Marketplace / HACS integration.
 
 ```mermaid
 flowchart LR
-    BK["BLE Espresso Scale<br/>(BOOKOO · Felicita · 10 Hz)"] <-->|"BLE Central<br/>Weight, Tare, Timer, Controls"| PI["Raspberry Pi Zero 2 W<br/>BrewByProxy (BlueZ)<br/>Static Public MAC"]
+    BK["BLE Espresso Scale<br/>(BOOKOO · Felicita · Timemore · 10 Hz)"] <-->|"BLE Central<br/>Weight, Tare, Timer, Controls"| PI["Raspberry Pi Zero 2 W<br/>BrewByProxy (BlueZ)<br/>Static Public MAC"]
     PI <-->|"BLE Peripheral (LMZ-BREWBYPROXY)<br/>20 Hz Direct-FD · 0x26 BBW"| LM["La Marzocco Linea Mini<br/>Brew-by-Weight Gateway"]
     PI <-->|"HTTP :80"| WEB["5-Tab Web Portal<br/>http://brewbyproxy.local"]
-    PI -->|"Local-Push SSE<br/>/api/events"| HA["Home Assistant (HACS)<br/>Entities · Shot Card · Events"]
+    PI -->|"Local-Push SSE<br/>/api/events"| HA["Home Assistant<br/>Entities · Shot Card · Events"]
 ```
+
+---
+
+## Supported Scales & Validation Status
+
+| Scale | `SCALE_TYPE` | Supported Features | Status |
+|---|---|---|---|
+| **BOOKOO Themis Mini** | `bookoo` | Weight (10 Hz), native flow & timer, battery, tare, timer, power-off, buzzer, auto-standby, flow smoothing, modes, BBW Auto-Guard, Touch Guard, power-on press, firmware update alerts, app release | ✅ **Tested & validated on hardware** (maintainer — [@BarYamin](https://github.com/BarYamin)) |
+| **BOOKOO Themis Ultra** | `bookoo` | Same as Mini + Ultra weight limit, body color, auto-stop settings, firmware update alerts | 🧪 **Implemented from spec** — community hardware testing welcome |
+| **Felicita Arc / Incline / Parallel** | `felicita` | Weight, estimated flow, battery, tare, timer, app release | ✅ **Tested & validated on Felicita Arc** (contributed by [@thiesschneider](https://github.com/thiesschneider), [#7](https://github.com/BarYamin/BrewByProxy/pull/7)) |
+| **Timemore Black Mirror Dot (`TES017`) / Basic 3 Link (`TES016`)** | `timemore` | Weight (10 Hz), native flow & timer, battery, tare, timer, power-off, auto-grams enforcement, app release | 🧪 **Implemented from official [Timemore Open Scale Protocol](https://github.com/TIMEMORE-COFFEE/open-scale-protocol)** (credit: TIMEMORE, CC BY 4.0) — awaiting hardware validation; please open an issue if you test it! |
+
+> **Have another BLE scale or tested one of the 🧪 drivers?** Open a GitHub Issue to report hardware validation results, or follow [docs/ADDING_A_SCALE_DRIVER.md](docs/ADDING_A_SCALE_DRIVER.md) to add drivers for scales like Decent Scale, Varia AKU, Eureka Precisa, DiFluid Microbalance, or Skale 2.
 
 ---
 
@@ -101,7 +114,7 @@ Zero external dependencies — served directly from the Pi in a mobile-friendly 
 | **OS** | Raspberry Pi OS Lite 64-bit (Bookworm or newer; 32-bit `armhf` also works) |
 | **Storage & Power** | 8 GB+ microSD card + reliable 5V 1.5A–2.5A power supply placed within ~2–3 m of your Linea Mini |
 | **Network** | **2.4 GHz Wi-Fi** (note: Pi Zero 2 W does not support 5 GHz Wi-Fi) |
-| **Scale** | **BOOKOO Mini** (firmware v1.4.2+; v1.4.3+ recommended for `0x15` shutdown & `0xFF12` mode telemetry) or **BOOKOO Ultra**; also **Felicita Arc / Incline / Parallel** (weight, flow, battery, tare, timer; no BOOKOO-only controls) |
+| **Scale** | See [Supported Scales & Validation Status](#supported-scales--validation-status) (**BOOKOO Mini / Ultra**, **Felicita Arc / Incline / Parallel**, **Timemore Black Mirror Dot / Basic 3 Link**) |
 | **Espresso Machine** | **La Marzocco Linea Mini** (connected / BBW-capable firmware paired via the official La Marzocco app) |
 | **Home Assistant** *(optional)* | Any modern Home Assistant instance on the same LAN (for HACS integration, Lovelace shot card, and triple-tap automations) |
 
@@ -190,7 +203,7 @@ Press `Ctrl+C` to exit logs.
 
 ## Step 5: Pair Your Scale (One-Time)
 
-1. Turn your BLE scale (**BOOKOO Mini / Ultra** or **Felicita Arc / Incline / Parallel**) ON near the Pi.
+1. Turn your BLE scale (**BOOKOO**, **Felicita**, or **Timemore Dot / Basic 3 Link**) ON near the Pi.
 2. Open **`http://brewbyproxy.local`** → **Scale** tab → click **Scan Scales**.
 3. Pick your scale from the dropdown and click **Pair Scale**.
    - Its MAC address and driver type are saved to `/var/lib/brewbyproxy/state.json` and the Pi will reconnect automatically whenever you turn the scale on.
@@ -285,7 +298,7 @@ Edit and restart with `sudo systemctl restart brewbyproxy`:
 |---|---|---|
 | `ADVERTISE_NAME` | `LMZ-BREWBYPROXY` | Advertised BLE name (max 20 chars; can also be changed in the portal; migrated installs preserve `LMZ-BOOKOO`) |
 | `ADAPTER` | `hci0` | BlueZ HCI adapter |
-| `SCALE_TYPE` | `auto` | Scale driver: `auto` (bound scale type, or unpaired until paired via Web Portal), `bookoo`, or `felicita` |
+| `SCALE_TYPE` | `auto` | Scale driver: `auto` (bound scale type, or unpaired until paired via Web Portal), `bookoo`, `felicita`, or `timemore` |
 | `SCALE_MAC` | *(empty)* | Optional pinned scale MAC (`BOOKOO_MAC` also supported; leave empty to pair via Web Portal) |
 | `WEB_PORT` | `80` | Web Portal HTTP port (`0` to disable; auto-falls back to `8080` if busy) |
 | `KEEPALIVE_WHEN_OFF` | `true` | `true` = 0.00 g keepalive; `false` = Smart Standby |
