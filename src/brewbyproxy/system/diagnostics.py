@@ -10,7 +10,7 @@ import shutil
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-from . import __version__
+from .. import __version__
 
 log = logging.getLogger(__name__)
 

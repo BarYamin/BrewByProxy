@@ -11,12 +11,15 @@ from typing import Optional
 
 import pytest
 
-from brewbyproxy import acaia_protocol as acaia
-from brewbyproxy import bluez_recovery
-from brewbyproxy import bookoo_protocol as bookoo
-from brewbyproxy import main, scale_base, scale_registry, web_server
-from brewbyproxy.bookoo_client import BOOKOO_CAPABILITIES, BookooBleClient
-from brewbyproxy.scale_base import (
+from brewbyproxy.ble import acaia_protocol as acaia
+from brewbyproxy.ble import recovery as bluez_recovery
+from brewbyproxy.scales.bookoo import themis_protocol as bookoo
+from brewbyproxy import main
+from brewbyproxy.scales import base as scale_base
+from brewbyproxy.scales import registry as scale_registry
+from brewbyproxy.web import server as web_server
+from brewbyproxy.scales.bookoo.themis_client import BOOKOO_CAPABILITIES, BookooBleClient
+from brewbyproxy.scales.base import (
     BaseScaleClient,
     ScaleCapabilities,
     ScaleDriver,
@@ -24,7 +27,7 @@ from brewbyproxy.scale_base import (
     ScaleMeasurement,
     is_virtual_bridge_name,
 )
-from brewbyproxy.state_machine import BridgeSession
+from brewbyproxy.brew.state_machine import BridgeSession
 
 BOOKOO_MAC = "E4:31:B9:1E:6A:58"
 MOCK_MAC = "AA:BB:CC:11:22:33"
@@ -193,7 +196,7 @@ async def test_unbound_client_scans_all_drivers_and_switches_on_bind(monkeypatch
     assert switches == ["dummy_scale"]
     assert scale_registry.resolve_scale_type("auto", state) == "dummy_scale"
 
-    portal_core = (Path(__file__).resolve().parents[1] / "src" / "brewbyproxy" / "static" / "portal_core.js").read_text(
+    portal_core = (Path(__file__).resolve().parents[1] / "src" / "brewbyproxy" / "web" / "static" / "portal_core.js").read_text(
         encoding="utf-8"
     )
     assert "let _scaleType = 'none';" in portal_core
@@ -216,7 +219,7 @@ async def test_mixed_scan_bind_switch_and_forget(monkeypatch, tmp_path, dummy_dr
             return found
 
     monkeypatch.setattr(scale_base, "BleakScanner", _FakeScanner)
-    from brewbyproxy import bookoo_client
+    from brewbyproxy.scales.bookoo import themis_client as bookoo_client
 
     monkeypatch.setattr(bookoo_client, "BleakScanner", _FakeScanner)
 

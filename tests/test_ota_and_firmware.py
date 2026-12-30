@@ -7,9 +7,9 @@ import sys
 
 import pytest
 
-from brewbyproxy import acaia_protocol as acaia
-from brewbyproxy import bookoo_protocol as bookoo
-from brewbyproxy.bluez_gatt import (
+from brewbyproxy.ble import acaia_protocol as acaia
+from brewbyproxy.scales.bookoo import themis_protocol as bookoo
+from brewbyproxy.ble.bluez_gatt import (
     GATT_CHAR_IFACE,
     GATT_SERVICE_IFACE,
     FastLmzAdvertisement,
@@ -17,11 +17,11 @@ from brewbyproxy.bluez_gatt import (
     build_lmz_adv_payloads,
     build_lunar_gatt_app,
 )
-from brewbyproxy.state_machine import BridgeSession
+from brewbyproxy.brew.state_machine import BridgeSession
 
 
 def test_ota_validation_and_channel_normalization(tmp_path) -> None:
-    from brewbyproxy.ota_updater import (
+    from brewbyproxy.system.ota import (
         OtaError,
         OtaUpdater,
         normalize_channel,
@@ -91,7 +91,7 @@ def test_ha_custom_component_manifest_and_sse_parser() -> None:
 
 
 def test_ota_updater_beta_channel_picks_highest_semver_and_skips_drafts() -> None:
-    from brewbyproxy.ota_updater import OtaUpdater
+    from brewbyproxy.system.ota import OtaUpdater
 
     releases = [
         {
@@ -163,7 +163,7 @@ def test_ota_updater_beta_channel_picks_highest_semver_and_skips_drafts() -> Non
 
 
 def test_ota_version_comparison_and_prerelease_ordering() -> None:
-    from brewbyproxy.ota_updater import (
+    from brewbyproxy.system.ota import (
         is_newer_version,
         is_prerelease_version,
         parse_version_tuple,
@@ -186,13 +186,13 @@ def test_ota_version_comparison_and_prerelease_ordering() -> None:
 
 @pytest.mark.asyncio
 async def test_ota_polling_manual_bypass_and_pull_gating(tmp_path) -> None:
-    from brewbyproxy.ota_updater import (
+    from brewbyproxy.system.ota import (
         DEFAULT_POLL_INTERVAL_SEC,
         GithubReleaseInfo,
         OtaError,
         OtaUpdater,
     )
-    from brewbyproxy.web_server import PORTAL_HTML, WebPortalServer
+    from brewbyproxy.web.server import PORTAL_HTML, WebPortalServer
 
     # Portal HTML omits manual upload & PAT input, exposes Release channel selector, and gates Pull & Install
     assert 'id="otaFile"' not in PORTAL_HTML
@@ -272,7 +272,7 @@ async def test_ota_polling_manual_bypass_and_pull_gating(tmp_path) -> None:
 
 @pytest.mark.asyncio
 async def test_ota_stable_and_beta_channel_install_and_rollback(tmp_path) -> None:
-    from brewbyproxy.ota_updater import (
+    from brewbyproxy.system.ota import (
         DEFAULT_POLL_INTERVAL_SEC,
         GithubReleaseInfo,
         OtaUpdater,
@@ -421,7 +421,7 @@ def test_extract_changelog_script_formats_stable_and_beta_notes(tmp_path) -> Non
 @pytest.mark.asyncio
 async def test_ota_hardening_url_checksum_and_private_staging(tmp_path) -> None:
     import hashlib
-    from brewbyproxy.ota_updater import (
+    from brewbyproxy.system.ota import (
         GithubReleaseInfo,
         OtaError,
         OtaUpdater,
@@ -471,7 +471,7 @@ async def test_ota_hardening_url_checksum_and_private_staging(tmp_path) -> None:
 
 
 async def test_ota_dual_repo_and_brewbyproxy_package_migration_prep(tmp_path, monkeypatch) -> None:
-    from brewbyproxy.ota_updater import (
+    from brewbyproxy.system.ota import (
         OtaError,
         OtaUpdater,
         inspect_deb_package,
@@ -691,14 +691,14 @@ def _build_synthetic_dfu_zip(fw_version: int) -> bytes:
 
 async def test_scale_firmware_checker_mini_ultra_etag_and_portal_endpoint() -> None:
     import json
-    from brewbyproxy.scale_fw_checker import (
+    from brewbyproxy.scales.bookoo.firmware import (
         MINI_VERSION_API_URL,
         ScaleFirmwareChecker,
         ULTRA_DFU_ZIP_URL,
         _https_get_ipv4,
         parse_dfu_fw_version,
     )
-    from brewbyproxy.web_server import PortalCallbacks, WebPortalServer
+    from brewbyproxy.web.server import PortalCallbacks, WebPortalServer
 
     # 1. Host allow-list rejects untrusted URLs
     with pytest.raises(ValueError, match="Disallowed"):
@@ -862,7 +862,7 @@ def test_install_deb_sh_resolves_release_urls_from_piped_json() -> None:
 
 
 def test_ota_extracts_portal_release_notes_and_sanitizes_html_url() -> None:
-    from brewbyproxy.ota_updater import OtaUpdater, extract_portal_release_notes
+    from brewbyproxy.system.ota import OtaUpdater, extract_portal_release_notes
 
     raw_body = (
         "> **Beta (Experimental) Release:** Available automatically on Pis set to Beta.\n\n"

@@ -18,9 +18,8 @@ from bleak import BleakClient
 from bleak.backends.device import BLEDevice
 from bleak.backends.scanner import AdvertisementData
 
-from . import acaia_protocol as acaia
-from . import timemore_protocol as timemore
-from .scale_base import (
+from ...ble import acaia_protocol as acaia
+from ..base import (
     DIRECT_CONNECT_TIMEOUT_SEC,
     BaseScaleClient,
     ScaleCapabilities,
@@ -28,8 +27,10 @@ from .scale_base import (
     ScaleMeasurement,
 )
 
+from . import open_scale_protocol as timemore
+
 if TYPE_CHECKING:
-    from .state_machine import BridgeSession
+    from ...brew.state_machine import BridgeSession
 
 log = logging.getLogger(__name__)
 

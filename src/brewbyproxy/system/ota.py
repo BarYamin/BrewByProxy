@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
 
-from . import __version__
+from .. import __version__
 
 log = logging.getLogger(__name__)
 

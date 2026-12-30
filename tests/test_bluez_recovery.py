@@ -4,9 +4,9 @@ import pytest
 from bleak.exc import BleakError
 from dbus_fast import Message, MessageType, Variant
 
-from brewbyproxy import bluez_recovery
-from brewbyproxy.bookoo_client import BookooBleClient
-from brewbyproxy.state_machine import BridgeSession
+from brewbyproxy.ble import recovery as bluez_recovery
+from brewbyproxy.scales.bookoo.themis_client import BookooBleClient
+from brewbyproxy.brew.state_machine import BridgeSession
 
 STALE = BleakError("failed to discover services, device disconnected")
 ADDR = "E4:31:B9:1E:6A:58"

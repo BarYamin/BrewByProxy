@@ -1,6 +1,6 @@
 # Adding a New BLE Scale Driver
 
-**BrewByProxy** uses a modular scale driver architecture built on `BaseScaleClient` (`src/brewbyproxy/scale_base.py`) and `scale_registry.py`. Adding support for another BLE espresso scale typically takes **~120–220 lines of focused code** — you only implement the scale's BLE framing and command encoding while inheriting all radio-agnostic bridge plumbing for free.
+**BrewByProxy** uses a modular scale driver architecture built on `BaseScaleClient` (`src/brewbyproxy/scales/base.py`) and `scales/registry.py`, with one subpackage per brand under `src/brewbyproxy/scales/<brand>/` so a brand can host multiple scale/protocol implementations side by side. Adding support for another BLE espresso scale typically takes **~120–220 lines of focused code** — you only implement the scale's BLE framing and command encoding while inheriting all radio-agnostic bridge plumbing for free.
 
 ---
 
@@ -9,7 +9,7 @@
 Every subclass of `BaseScaleClient` automatically gets:
 
 - **Pairing & persistence:** Portal scan picker, `state.json` bound MAC/name/scale-type persistence, and automatic backend switching when a user pairs a different scale type under `SCALE_TYPE=auto`.
-- **Resilient BLE lifecycle:** Event-driven discovery scans, direct-connect fallback when discovery misses, BlueZ stale-connection cleanup (`bluez_recovery.py`), and HCI disconnect reason logging.
+- **Resilient BLE lifecycle:** Event-driven discovery scans, direct-connect fallback when discovery misses, BlueZ stale-connection cleanup (`ble/recovery.py`), and HCI disconnect reason logging.
 - **5-minute Official App Release:** Temporarily disconnects and pauses auto-reconnect so users can open the manufacturer's app.
 - **Command queue, debouncing & pacing:** Duplicate `TARE` / `TIMER_START` suppression, `POST_TARE_QUIET_SEC` spacing before timer commands, and `MIN_WRITE_SPACING_SEC` write throttling.
 - **Smart Brew-by-Weight behaviors:** Auto-tare on cup settle, 1st-drop timer start, battery persistence + Home Assistant updates, and live SSE triggers via `_handle_measurement(ScaleMeasurement(...))`.
@@ -20,7 +20,7 @@ Every subclass of `BaseScaleClient` automatically gets:
 
 ## The 3-File Driver Blueprint
 
-### 1. Pure Protocol Module — `src/brewbyproxy/<scale>_protocol.py`
+### 1. Pure Protocol Module — `src/brewbyproxy/scales/<brand>/<model>_protocol.py`
 
 Keep BLE frame parsing, command bytes, and advertisement matching pure and easy to unit-test without BlueZ/hardware:
 
@@ -31,9 +31,9 @@ Keep BLE frame parsing, command bytes, and advertisement matching pure and easy 
   - *(Exception: for a standard non-LM Acaia driver, reject `LMZ-` and compare against the bridge's own static MAC instead of blocking `LUNAR-` / `ACAIA`.)*
   - Match by exact `bound_mac` when paired; when unbound, match on reliable scale name/service UUIDs (avoid matching solely on generic UART UUIDs like `0xFFE0` or `0xFFF0` without checking the advertised name).
 
-### 2. Driver Client — `src/brewbyproxy/<scale>_client.py`
+### 2. Driver Client — `src/brewbyproxy/scales/<brand>/<model>_client.py`
 
-Subclass `BaseScaleClient`, declare `ScaleCapabilities`, and export `<SCALE>_DRIVER`:
+Subclass `BaseScaleClient`, declare `ScaleCapabilities`, and export `<SCALE>_DRIVER` (and re-export it from `src/brewbyproxy/scales/<brand>/__init__.py`):
 
 ```python
 from __future__ import annotations
@@ -47,9 +47,8 @@ from bleak import BleakClient
 from bleak.backends.device import BLEDevice
 from bleak.backends.scanner import AdvertisementData
 
-from . import acaia_protocol as acaia
-from . import myscale_protocol as proto
-from .scale_base import (
+from ...ble import acaia_protocol as acaia
+from ..base import (
     DIRECT_CONNECT_TIMEOUT_SEC,
     BaseScaleClient,
     ScaleCapabilities,
@@ -57,6 +56,7 @@ from .scale_base import (
     ScaleFlowEstimator,
     ScaleMeasurement,
 )
+from . import mymodel_protocol as proto
 
 log = logging.getLogger(__name__)
 
@@ -136,11 +136,11 @@ MYSCALE_DRIVER = ScaleDriver(
 )
 ```
 
-For a complete, battle-tested reference implementation, inspect `src/brewbyproxy/scale_base.py` and `src/brewbyproxy/bookoo_client.py`.
+For complete reference implementations, inspect `src/brewbyproxy/scales/base.py`, `src/brewbyproxy/scales/bookoo/`, `src/brewbyproxy/scales/felicita/`, and `src/brewbyproxy/scales/timemore/`.
 
 ### 3. Register the Driver & Add Tests
 
-1. Register `<SCALE>_DRIVER` in `_ensure_builtins_loaded()` inside `src/brewbyproxy/scale_registry.py` (2 lines).
+1. Register `<SCALE>_DRIVER` in `_ensure_builtins_loaded()` inside `src/brewbyproxy/scales/registry.py` (2 lines).
 2. Add focused unit tests in `tests/test_<scale>_driver.py` covering:
    - Weight frame parsing (positive, negative, zero, malformed/short frames, battery clamping).
    - Non-gram unit rejection (`oz`/`lb` frames dropped; warning resets when returning to grams).

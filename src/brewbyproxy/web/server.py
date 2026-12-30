@@ -12,10 +12,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Optional
 
-from . import __version__
-from .ota_updater import OtaError
-from .portal_auth import AuthError, PortalAuthManager
-from .shot_tracker import render_shot_svg, render_shots_csv
+from .. import __version__
+from ..brew.shot_tracker import render_shot_svg, render_shots_csv
+from ..system.ota import OtaError
+from .auth import AuthError, PortalAuthManager
 
 log = logging.getLogger(__name__)
 

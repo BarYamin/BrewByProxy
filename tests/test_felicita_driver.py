@@ -9,12 +9,15 @@ from typing import Optional
 
 import pytest
 
-from brewbyproxy import acaia_protocol as acaia
-from brewbyproxy import bluez_recovery, felicita_client, scale_base, scale_registry
-from brewbyproxy import felicita_protocol as felicita
-from brewbyproxy.bookoo_client import BookooBleClient
-from brewbyproxy.felicita_client import FELICITA_CAPABILITIES, FELICITA_DRIVER, FelicitaBleClient
-from brewbyproxy.state_machine import BridgeSession
+from brewbyproxy.ble import acaia_protocol as acaia
+from brewbyproxy.ble import recovery as bluez_recovery
+from brewbyproxy.scales.felicita import client as felicita_client
+from brewbyproxy.scales import base as scale_base
+from brewbyproxy.scales import registry as scale_registry
+from brewbyproxy.scales.felicita import protocol as felicita
+from brewbyproxy.scales.bookoo.themis_client import BookooBleClient
+from brewbyproxy.scales.felicita.client import FELICITA_CAPABILITIES, FELICITA_DRIVER, FelicitaBleClient
+from brewbyproxy.brew.state_machine import BridgeSession
 
 FELICITA_MAC = "E0:FF:F1:41:05:11"
 BOOKOO_MAC = "E4:31:B9:1E:6A:58"
@@ -115,7 +118,7 @@ async def test_bookoo_backend_scan_finds_felicita_and_bind_switches_backend(monk
         async def discover(**_kwargs):
             return found
 
-    from brewbyproxy import bookoo_client
+    from brewbyproxy.scales.bookoo import themis_client as bookoo_client
 
     monkeypatch.setattr(scale_base, "BleakScanner", _FakeScanner)
     monkeypatch.setattr(bookoo_client, "BleakScanner", _FakeScanner)

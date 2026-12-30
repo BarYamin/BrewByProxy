@@ -22,7 +22,7 @@ from typing import Optional, Sequence
 from bleak.backends.device import BLEDevice
 from bleak.backends.scanner import AdvertisementData
 
-from .scale_base import (
+from .base import (
     UNBOUND_CAPABILITIES,
     ScaleDriver,
     UnboundScaleClient,
@@ -62,9 +62,9 @@ def _ensure_builtins_loaded() -> None:
     if _BUILTINS_LOADED:
         return
     _BUILTINS_LOADED = True
-    from .bookoo_client import BOOKOO_DRIVER
-    from .felicita_client import FELICITA_DRIVER
-    from .timemore_client import TIMEMORE_DRIVER
+    from .bookoo.themis_client import BOOKOO_DRIVER
+    from .felicita.client import FELICITA_DRIVER
+    from .timemore.open_scale_client import TIMEMORE_DRIVER
 
     register_driver(BOOKOO_DRIVER)
     register_driver(FELICITA_DRIVER)

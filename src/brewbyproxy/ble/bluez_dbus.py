@@ -11,7 +11,7 @@ from dbus_fast.errors import DBusError
 from dbus_fast.service import PropertyAccess, ServiceInterface, dbus_property, method
 
 from . import acaia_protocol as acaia
-from .state_machine import BridgeSession
+from ..brew.state_machine import BridgeSession
 
 log = logging.getLogger(__name__)
 

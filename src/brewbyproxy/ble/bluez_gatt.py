@@ -37,7 +37,7 @@ from .bluez_dbus import (
     build_lmz_adv_payloads,
     build_lunar_gatt_app,
 )
-from .state_machine import BridgeSession
+from ..brew.state_machine import BridgeSession
 
 log = logging.getLogger(__name__)
 

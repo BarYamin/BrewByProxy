@@ -5,8 +5,8 @@ import asyncio
 import pytest
 from dbus_fast import Message, MessageType
 
-from brewbyproxy import bluez_watchdog
-from brewbyproxy.bluez_watchdog import BluezOwnerTracker, BluezRestartWatch
+from brewbyproxy.ble import watchdog as bluez_watchdog
+from brewbyproxy.ble.watchdog import BluezOwnerTracker, BluezRestartWatch
 
 
 def test_same_owner_is_no_restart():

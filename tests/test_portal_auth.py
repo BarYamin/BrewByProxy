@@ -7,9 +7,9 @@ import sys
 
 import pytest
 
-from brewbyproxy import acaia_protocol as acaia
-from brewbyproxy import bookoo_protocol as bookoo
-from brewbyproxy.bluez_gatt import (
+from brewbyproxy.ble import acaia_protocol as acaia
+from brewbyproxy.scales.bookoo import themis_protocol as bookoo
+from brewbyproxy.ble.bluez_gatt import (
     GATT_CHAR_IFACE,
     GATT_SERVICE_IFACE,
     FastLmzAdvertisement,
@@ -17,7 +17,7 @@ from brewbyproxy.bluez_gatt import (
     build_lmz_adv_payloads,
     build_lunar_gatt_app,
 )
-from brewbyproxy.state_machine import BridgeSession
+from brewbyproxy.brew.state_machine import BridgeSession
 
 
 @pytest.mark.asyncio
@@ -26,7 +26,7 @@ async def test_portal_access_lock_challenge_response_hmac_and_replay_protection(
     import secrets
     import socket
     import stat
-    from brewbyproxy.portal_auth import (
+    from brewbyproxy.web.auth import (
         PortalAuthManager,
         build_hmac_header,
         compute_login_proof,
@@ -35,7 +35,7 @@ async def test_portal_access_lock_challenge_response_hmac_and_replay_protection(
         derive_pbkdf2,
         derive_session_key,
     )
-    from brewbyproxy.web_server import PortalCallbacks, WebPortalServer
+    from brewbyproxy.web.server import PortalCallbacks, WebPortalServer
 
     now_mono = [1000.0]
     now_wall = [1_798_185_000.0]
@@ -354,7 +354,7 @@ def test_hacs_hmac_client_interoperates_with_portal_auth(tmp_path) -> None:
     import sys
     import types
     from pathlib import Path
-    from brewbyproxy.portal_auth import PortalAuthManager, derive_pbkdf2
+    from brewbyproxy.web.auth import PortalAuthManager, derive_pbkdf2
 
     # Load custom_components/brewbyproxy/auth.py directly without needing homeassistant installed
     auth_path = Path(__file__).resolve().parents[1] / "custom_components" / "brewbyproxy" / "auth.py"
@@ -410,13 +410,13 @@ def test_pure_js_auth_crypto_matches_python_pbkdf2_and_hmac(tmp_path) -> None:
     import secrets
     import shutil
     import subprocess
-    from brewbyproxy.portal_auth import (
+    from brewbyproxy.web.auth import (
         PortalAuthManager,
         compute_login_proof,
         derive_pbkdf2,
         derive_session_key,
     )
-    from brewbyproxy.web_server import _JS_AUTH_CRYPTO
+    from brewbyproxy.web.server import _JS_AUTH_CRYPTO
 
     node = shutil.which("node")
     if not node:

@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable
 
-from .scale_base import ScaleMeasurement
+from ..base import ScaleMeasurement
 
 SERVICE_UUID = "00000ffe-0000-1000-8000-00805f9b34fb"
 CHAR_NOTIFY_UUID = "0000ff11-0000-1000-8000-00805f9b34fb"

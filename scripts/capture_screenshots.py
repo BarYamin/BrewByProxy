@@ -14,8 +14,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from brewbyproxy import __version__  # noqa: E402
-from brewbyproxy.bookoo_client import BOOKOO_CAPABILITIES  # noqa: E402
-from brewbyproxy.web_server import PortalCallbacks, WebPortalServer  # noqa: E402
+from brewbyproxy.scales.bookoo.themis_client import BOOKOO_CAPABILITIES  # noqa: E402
+from brewbyproxy.web.server import PortalCallbacks, WebPortalServer  # noqa: E402
 
 
 def _make_demo_curve() -> list[list[float]]:

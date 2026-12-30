@@ -10,11 +10,12 @@ from datetime import datetime, timezone
 
 import pytest
 
-from brewbyproxy import __version__, main, shot_webhook
-from brewbyproxy import acaia_protocol as acaia
-from brewbyproxy.shot_tracker import ShotTracker
-from brewbyproxy.shot_webhook import ShotWebhook, build_payload, redacted, validate_url
-from brewbyproxy.state_machine import BridgeSession
+from brewbyproxy import __version__, main
+from brewbyproxy.brew import webhook as shot_webhook
+from brewbyproxy.ble import acaia_protocol as acaia
+from brewbyproxy.brew.shot_tracker import ShotTracker
+from brewbyproxy.brew.webhook import ShotWebhook, build_payload, redacted, validate_url
+from brewbyproxy.brew.state_machine import BridgeSession
 
 from test_shot_tracker import _record_real_bbw_shot
 

@@ -7,9 +7,9 @@ import sys
 
 import pytest
 
-from brewbyproxy import acaia_protocol as acaia
-from brewbyproxy import bookoo_protocol as bookoo
-from brewbyproxy.bluez_gatt import (
+from brewbyproxy.ble import acaia_protocol as acaia
+from brewbyproxy.scales.bookoo import themis_protocol as bookoo
+from brewbyproxy.ble.bluez_gatt import (
     GATT_CHAR_IFACE,
     GATT_SERVICE_IFACE,
     FastLmzAdvertisement,
@@ -17,7 +17,7 @@ from brewbyproxy.bluez_gatt import (
     build_lmz_adv_payloads,
     build_lunar_gatt_app,
 )
-from brewbyproxy.state_machine import BridgeSession
+from brewbyproxy.brew.state_machine import BridgeSession
 
 
 @pytest.mark.asyncio
@@ -25,7 +25,7 @@ async def test_web_portal_http_endpoints() -> None:
     import asyncio
     import json
 
-    from brewbyproxy.web_server import PortalCallbacks, WebPortalServer
+    from brewbyproxy.web.server import PortalCallbacks, WebPortalServer
 
     state = {
         "bound_mac": None,
@@ -229,7 +229,7 @@ async def test_web_portal_sse_events_stream() -> None:
     import json
     import socket
 
-    from brewbyproxy.web_server import PortalCallbacks, WebPortalServer
+    from brewbyproxy.web.server import PortalCallbacks, WebPortalServer
 
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
         probe.bind(("127.0.0.1", 0))
@@ -349,7 +349,7 @@ async def test_web_portal_sse_events_stream() -> None:
 
 
 def test_portal_html_offloads_dhms_uptime_and_tracks_client_subscribed() -> None:
-    from brewbyproxy.web_server import PORTAL_HTML, WebPortalServer
+    from brewbyproxy.web.server import PORTAL_HTML, WebPortalServer
 
     assert "function fmtUptime(totalSec)" in PORTAL_HTML
     assert "syncUptime(d.version, d.uptime_s);" in PORTAL_HTML
@@ -365,7 +365,7 @@ def test_portal_html_offloads_dhms_uptime_and_tracks_client_subscribed() -> None
 async def test_web_portal_bookoo_controls_endpoints_and_ui() -> None:
     import json
     import socket
-    from brewbyproxy.web_server import PORTAL_HTML, PortalCallbacks, WebPortalServer
+    from brewbyproxy.web.server import PORTAL_HTML, PortalCallbacks, WebPortalServer
 
     assert "Scale Controls" in PORTAL_HTML
     assert "Release Scale (5 min)" in PORTAL_HTML
@@ -515,7 +515,7 @@ async def test_web_portal_bookoo_controls_endpoints_and_ui() -> None:
 
 @pytest.mark.asyncio
 async def test_web_portal_shots_endpoints_and_sse_change_key() -> None:
-    from brewbyproxy.web_server import PORTAL_HTML, PortalCallbacks, WebPortalServer
+    from brewbyproxy.web.server import PORTAL_HTML, PortalCallbacks, WebPortalServer
 
     shots_store = [
         {
@@ -596,7 +596,7 @@ def test_portal_html_inline_javascript_has_valid_syntax() -> None:
     import re
     import shutil
     import subprocess
-    from brewbyproxy.web_server import PORTAL_HTML
+    from brewbyproxy.web.server import PORTAL_HTML
 
     match = re.search(r"<script>(.*?)</script>", PORTAL_HTML, re.S)
     assert match is not None
@@ -617,8 +617,8 @@ def test_portal_html_inline_javascript_has_valid_syntax() -> None:
 @pytest.mark.asyncio
 async def test_diagnostics_export_and_log_download_ui() -> None:
     import json
-    from brewbyproxy.diagnostics import build_diagnostics_bundle
-    from brewbyproxy.web_server import PORTAL_HTML, PortalCallbacks, WebPortalServer
+    from brewbyproxy.system.diagnostics import build_diagnostics_bundle
+    from brewbyproxy.web.server import PORTAL_HTML, PortalCallbacks, WebPortalServer
 
     bundle = build_diagnostics_bundle(
         status={
@@ -675,7 +675,7 @@ async def test_diagnostics_export_and_log_download_ui() -> None:
 
 @pytest.mark.asyncio
 async def test_shots_csv_export_endpoint_and_ui() -> None:
-    from brewbyproxy.web_server import PORTAL_HTML, PortalCallbacks, WebPortalServer
+    from brewbyproxy.web.server import PORTAL_HTML, PortalCallbacks, WebPortalServer
 
     assert "downloadShotsCsv()" in PORTAL_HTML
     assert "Export CSV" in PORTAL_HTML
@@ -730,7 +730,7 @@ async def test_shots_csv_export_endpoint_and_ui() -> None:
 
 @pytest.mark.asyncio
 async def test_web_portal_csrf_protection_and_security_headers() -> None:
-    from brewbyproxy.web_server import PortalCallbacks, WebPortalServer
+    from brewbyproxy.web.server import PortalCallbacks, WebPortalServer
 
     async def _noop(*_a, **_kw):
         return True
@@ -809,8 +809,8 @@ async def test_web_portal_csrf_protection_and_security_headers() -> None:
 async def test_live_10hz_cockpit_active_shot_snapshot_and_sse_isolation(tmp_path) -> None:
     import json
     import socket
-    from brewbyproxy.shot_tracker import ShotTracker
-    from brewbyproxy.web_server import PORTAL_HTML, PortalCallbacks, WebPortalServer
+    from brewbyproxy.brew.shot_tracker import ShotTracker
+    from brewbyproxy.web.server import PORTAL_HTML, PortalCallbacks, WebPortalServer
 
     now = [100.0]
     tracker = ShotTracker(shots_file=tmp_path / "shots.json", clock=lambda: now[0])
@@ -907,7 +907,7 @@ def test_web_portal_static_assets_packaged_and_valid_js() -> None:
     import hashlib
     import shutil
     import subprocess
-    from brewbyproxy import web_server as ws
+    from brewbyproxy.web import server as ws
 
     expected = {
         "portal.html",
@@ -948,7 +948,7 @@ async def test_live_sse_wakes_immediately_when_scale_connected() -> None:
     import json
     import socket
     import time
-    from brewbyproxy.web_server import PortalCallbacks, WebPortalServer
+    from brewbyproxy.web.server import PortalCallbacks, WebPortalServer
 
     state = {"grams": 0.0}
 
@@ -1011,9 +1011,9 @@ async def test_live_sse_wakes_immediately_when_scale_connected() -> None:
 async def test_brand_favicons_and_ha_brand_assets(tmp_path) -> None:
     """Favicon/app icons are served unauthenticated and HA brand PNGs are present and valid."""
     from pathlib import Path
-    from brewbyproxy import web_server as ws
-    from brewbyproxy.portal_auth import PortalAuthManager, derive_pbkdf2
-    from brewbyproxy.web_server import PortalCallbacks, WebPortalServer
+    from brewbyproxy.web import server as ws
+    from brewbyproxy.web.auth import PortalAuthManager, derive_pbkdf2
+    from brewbyproxy.web.server import PortalCallbacks, WebPortalServer
 
     auth = PortalAuthManager(tmp_path, iterations=10_000)
     salt = b"\x11" * 16
@@ -1071,8 +1071,8 @@ def test_header_connection_strip_markup_and_debug_rows() -> None:
     import shutil
     import subprocess
     from brewbyproxy import main
-    from brewbyproxy import web_server as ws
-    from brewbyproxy.scale_base import BaseScaleClient
+    from brewbyproxy.web import server as ws
+    from brewbyproxy.scales.base import BaseScaleClient
 
     html = ws.PORTAL_HTML
     header = html[html.index("<header>"):html.index("</header>")]
@@ -1173,7 +1173,7 @@ def test_header_connection_strip_markup_and_debug_rows() -> None:
 
 
 def test_portal_exits_live_mode_cleanly_after_empty_flush() -> None:
-    from brewbyproxy.web_server import PORTAL_HTML
+    from brewbyproxy.web.server import PORTAL_HTML
 
     assert "loadShots(" not in PORTAL_HTML
     assert "const exitedLive = _liveRenderMode;" in PORTAL_HTML
@@ -1186,7 +1186,7 @@ async def test_smart_flush_filter_config_sse_and_js_visibility() -> None:
     import json
     import shutil
     import subprocess
-    from brewbyproxy import web_server as ws
+    from brewbyproxy.web import server as ws
 
     assert 'id="smartFlushFilterCheck"' in ws.PORTAL_HTML
     assert "toggleSmartFlushFilter(" in ws.PORTAL_HTML
@@ -1290,7 +1290,7 @@ def test_first_session_new_feature_badges_and_no_sticky_labs_dot() -> None:
     import json
     import shutil
     import subprocess
-    from brewbyproxy import web_server as ws
+    from brewbyproxy.web import server as ws
 
     assert 'id="labsTabDot"' not in ws.PORTAL_HTML
     assert 'data-new-dot="labs"' in ws.PORTAL_HTML
@@ -1350,7 +1350,7 @@ def test_ota_release_notes_portal_rendering_and_xss_safety() -> None:
     import json
     import shutil
     import subprocess
-    from brewbyproxy import web_server as ws
+    from brewbyproxy.web import server as ws
 
     assert 'id="ghNotesWrap"' in ws.PORTAL_HTML
     assert 'id="ghNotesBody"' in ws.PORTAL_HTML
@@ -1406,7 +1406,7 @@ console.log(JSON.stringify({{ root, evil }}));
 @pytest.mark.asyncio
 async def test_canonical_scale_routes_and_legacy_bookoo_aliases() -> None:
     import json
-    from brewbyproxy import web_server as ws
+    from brewbyproxy.web import server as ws
 
     called: list[str] = []
 
@@ -1452,9 +1452,9 @@ async def test_canonical_scale_routes_and_legacy_bookoo_aliases() -> None:
 @pytest.mark.asyncio
 async def test_bluetooth_comms_toggle_pauses_ble_and_gates_scan_and_pairing(tmp_path) -> None:
     import json
-    from brewbyproxy import web_server as ws
-    from brewbyproxy.scale_base import UnboundScaleClient
-    from brewbyproxy.state_machine import BridgeSession
+    from brewbyproxy.web import server as ws
+    from brewbyproxy.scales.base import UnboundScaleClient
+    from brewbyproxy.brew.state_machine import BridgeSession
 
     # 1. BridgeSession suppresses advertising & keepalive when bluetooth_enabled is False
     session = BridgeSession()

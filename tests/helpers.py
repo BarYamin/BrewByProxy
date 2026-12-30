@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from brewbyproxy import bookoo_protocol as bookoo
+from brewbyproxy.scales.bookoo import themis_protocol as bookoo
 
 
 def make_bookoo_frame(

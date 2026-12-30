@@ -20,7 +20,7 @@ from typing import Optional
 from bleak.backends.device import BLEDevice
 from bleak.backends.scanner import AdvertisementData
 
-from .scale_base import is_virtual_bridge_name
+from ..base import is_virtual_bridge_name
 
 SERVICE_UUID = "0000fff0-0000-1000-8000-00805f9b34fb"
 NOTIFY_CHAR_UUID = "0000fff1-0000-1000-8000-00805f9b34fb"

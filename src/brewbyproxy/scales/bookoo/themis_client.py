@@ -12,10 +12,9 @@ from bleak import BleakClient, BleakScanner
 from bleak.backends.device import BLEDevice
 from bleak.backends.scanner import AdvertisementData
 
-from . import acaia_protocol as acaia
-from . import bluez_recovery  # noqa: F401 - kept for backwards-compatible imports/monkeypatching
-from . import bookoo_protocol as bookoo
-from .scale_base import (
+from ...ble import acaia_protocol as acaia
+from ...ble import recovery as bluez_recovery  # noqa: F401 - kept for backwards-compatible imports/monkeypatching
+from ..base import (
     DEFAULT_RELEASE_SEC,
     DIRECT_CONNECT_AFTER_MISSES,
     DIRECT_CONNECT_BACKOFF_SEC,
@@ -35,7 +34,8 @@ from .scale_base import (
     ScaleDriver,
     is_virtual_bridge_name,
 )
-from .state_machine import BridgeSession
+from ...brew.state_machine import BridgeSession
+from . import themis_protocol as bookoo
 
 log = logging.getLogger(__name__)
 

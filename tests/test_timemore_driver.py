@@ -9,10 +9,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from brewbyproxy import acaia_protocol as acaia
-from brewbyproxy import bluez_recovery, scale_registry, timemore_client, timemore_protocol as timemore
-from brewbyproxy.state_machine import BridgeSession
-from brewbyproxy.timemore_client import TIMEMORE_CAPABILITIES, TIMEMORE_DRIVER, TimemoreBleClient
+from brewbyproxy.ble import acaia_protocol as acaia
+from brewbyproxy.ble import recovery as bluez_recovery
+from brewbyproxy.scales import registry as scale_registry
+from brewbyproxy.scales.timemore import open_scale_client as timemore_client
+from brewbyproxy.scales.timemore import open_scale_protocol as timemore
+from brewbyproxy.brew.state_machine import BridgeSession
+from brewbyproxy.scales.timemore.open_scale_client import TIMEMORE_CAPABILITIES, TIMEMORE_DRIVER, TimemoreBleClient
 
 TIMEMORE_MAC = "AA:BB:CC:DD:EE:17"
 BOOKOO_MAC = "AA:BB:CC:DD:EE:02"

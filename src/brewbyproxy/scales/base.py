@@ -28,11 +28,11 @@ except ImportError:  # pragma: no cover - allows importing pure protocol types w
     BLEDevice = Any  # type: ignore[misc,assignment]
     AdvertisementData = Any  # type: ignore[misc,assignment]
 
-from . import acaia_protocol as acaia
-from . import bluez_recovery
+from ..ble import acaia_protocol as acaia
+from ..ble import recovery as bluez_recovery
 
 if TYPE_CHECKING:
-    from .state_machine import BridgeSession
+    from ..brew.state_machine import BridgeSession
 
 log = logging.getLogger(__name__)
 
@@ -512,7 +512,7 @@ class BaseScaleClient:
         """On-demand discovery scan for the Web Portal across all enabled scale drivers."""
         if not self._bluetooth_enabled:
             raise RuntimeError("Bluetooth comms are turned off (enable in System tab to scan)")
-        from . import scale_registry
+        from . import registry as scale_registry
 
         scanner_cls = self._scanner_cls()
         async with self._scan_lock:

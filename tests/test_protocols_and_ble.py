@@ -7,9 +7,9 @@ import sys
 
 import pytest
 
-from brewbyproxy import acaia_protocol as acaia
-from brewbyproxy import bookoo_protocol as bookoo
-from brewbyproxy.bluez_gatt import (
+from brewbyproxy.ble import acaia_protocol as acaia
+from brewbyproxy.scales.bookoo import themis_protocol as bookoo
+from brewbyproxy.ble.bluez_gatt import (
     GATT_CHAR_IFACE,
     GATT_SERVICE_IFACE,
     FastLmzAdvertisement,
@@ -17,7 +17,7 @@ from brewbyproxy.bluez_gatt import (
     build_lmz_adv_payloads,
     build_lunar_gatt_app,
 )
-from brewbyproxy.state_machine import BridgeSession
+from brewbyproxy.brew.state_machine import BridgeSession
 from helpers import make_bookoo_frame
 
 
@@ -224,7 +224,7 @@ async def test_acquire_notify_direct_socket_delivers_frames_and_cleans_up_on_hup
     import os
     from pathlib import Path
     from dbus_fast import Variant
-    from brewbyproxy.bluez_gatt import NotifyGattCharacteristic
+    from brewbyproxy.ble.bluez_gatt import NotifyGattCharacteristic
 
     events: list[str] = []
     ch = NotifyGattCharacteristic(
@@ -268,7 +268,7 @@ async def test_acquire_notify_direct_socket_delivers_frames_and_cleans_up_on_hup
 
 
 def test_build_hci_set_adv_data_cmd_sets_zero_dbm_tx_power() -> None:
-    from brewbyproxy.bluez_gatt import build_hci_set_adv_data_cmd, build_lmz_adv_payloads
+    from brewbyproxy.ble.bluez_gatt import build_hci_set_adv_data_cmd, build_lmz_adv_payloads
 
     adv, _ = build_lmz_adv_payloads("LMZ-B00K00")
     cmd = build_hci_set_adv_data_cmd("0", adv)
@@ -298,7 +298,7 @@ def test_build_hci_set_adv_data_cmd_sets_zero_dbm_tx_power() -> None:
 @pytest.mark.skipif(not sys.platform.startswith("linux"), reason="needs Linux-only select.epoll")
 async def test_run_probe_cmd_provides_epollable_stdin_and_strips_ansi() -> None:
     import sys
-    from brewbyproxy.diagnostics import _run_probe_cmd
+    from brewbyproxy.system.diagnostics import _run_probe_cmd
 
     # Mirrors BlueZ btmgmt's bt_shell_attach(0): epoll_ctl(ADD, stdin) fails with
     # EPERM on /dev/null but succeeds on an open stdin pipe.
@@ -316,9 +316,9 @@ async def test_run_probe_cmd_provides_epollable_stdin_and_strips_ansi() -> None:
 
 def test_hci_monitor_parsing_and_diagnostics() -> None:
     import struct
-    from brewbyproxy.bookoo_client import BookooBleClient
-    from brewbyproxy.diagnostics import build_diagnostics_bundle
-    from brewbyproxy.hci_monitor import HciDisconnectMonitor, hci_reason_label
+    from brewbyproxy.scales.bookoo.themis_client import BookooBleClient
+    from brewbyproxy.system.diagnostics import build_diagnostics_bundle
+    from brewbyproxy.ble.hci_monitor import HciDisconnectMonitor, hci_reason_label
 
     now = [100.0]
     mon = HciDisconnectMonitor(
@@ -413,7 +413,7 @@ def test_hci_monitor_parsing_and_diagnostics() -> None:
 @pytest.mark.asyncio
 async def test_mdns_advertiser_publishes_http_service_and_host_alias() -> None:
     from dbus_fast import Message, MessageType
-    from brewbyproxy.mdns import (
+    from brewbyproxy.system.mdns import (
         AVAHI_ENTRY_GROUP_IFACE,
         AVAHI_PUBLISH_NO_REVERSE,
         AVAHI_SERVER_IFACE,
@@ -498,8 +498,8 @@ async def test_mgmt_cmd_keeps_stdin_open_falls_back_on_timeout_and_web_starts_fi
     import inspect
     import sys
     from brewbyproxy import main as main_mod
-    from brewbyproxy.bluez_gatt import LineaMiniBluezServer
-    from brewbyproxy.state_machine import BridgeSession
+    from brewbyproxy.ble.bluez_gatt import LineaMiniBluezServer
+    from brewbyproxy.brew.state_machine import BridgeSession
 
     srv = LineaMiniBluezServer(BridgeSession(), adapter="hci0")
 

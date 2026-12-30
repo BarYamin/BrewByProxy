@@ -12,20 +12,20 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import acaia_protocol as acaia
-from . import bluez_watchdog
-from . import scale_registry
-from .bluez_gatt import LineaMiniBluezServer
-from .diagnostics import build_diagnostics_bundle, collect_bluetooth_probe
-from .hci_monitor import HciDisconnectMonitor
-from .mdns import MdnsAdvertiser
-from .ota_updater import DEFAULT_CHANNEL, DEFAULT_GITHUB_REPO, OtaUpdater, normalize_channel
-from .portal_auth import PortalAuthManager
-from .scale_fw_checker import ScaleFirmwareChecker
-from .shot_tracker import ShotTracker
-from .shot_webhook import ShotWebhook, redacted, validate_url
-from .state_machine import BridgeSession
-from .web_server import LogRingBuffer, PortalCallbacks, WebPortalServer
+from .ble import acaia_protocol as acaia
+from .ble import watchdog as bluez_watchdog
+from .ble.bluez_gatt import LineaMiniBluezServer
+from .ble.hci_monitor import HciDisconnectMonitor
+from .brew.shot_tracker import ShotTracker
+from .brew.state_machine import BridgeSession
+from .brew.webhook import ShotWebhook, redacted, validate_url
+from .scales import registry as scale_registry
+from .scales.bookoo.firmware import ScaleFirmwareChecker
+from .system.diagnostics import build_diagnostics_bundle, collect_bluetooth_probe
+from .system.mdns import MdnsAdvertiser
+from .system.ota import DEFAULT_CHANNEL, DEFAULT_GITHUB_REPO, OtaUpdater, normalize_channel
+from .web.auth import PortalAuthManager
+from .web.server import LogRingBuffer, PortalCallbacks, WebPortalServer
 
 log = logging.getLogger("brewbyproxy")
 

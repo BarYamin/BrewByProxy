@@ -8,8 +8,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Callable
 
-from . import acaia_protocol as acaia
-from .bookoo_protocol import (
+from ..ble import acaia_protocol as acaia
+from ..scales.bookoo.themis_protocol import (
     BookooFirmwareInfo,
     BookooMeasurement,
     BookooModeInfo,
