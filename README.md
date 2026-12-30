@@ -285,7 +285,7 @@ Edit and restart with `sudo systemctl restart brewbyproxy`:
 |---|---|---|
 | `ADVERTISE_NAME` | `LMZ-BREWBYPROXY` | Advertised BLE name (max 20 chars; can also be changed in the portal; migrated installs preserve `LMZ-BOOKOO`) |
 | `ADAPTER` | `hci0` | BlueZ HCI adapter |
-| `SCALE_TYPE` | `auto` | Scale driver: `auto` (type of the paired scale, `bookoo` if none), `bookoo` or `felicita` |
+| `SCALE_TYPE` | `auto` | Scale driver: `auto` (bound scale type, or unpaired until paired via Web Portal), `bookoo`, or `felicita` |
 | `SCALE_MAC` | *(empty)* | Optional pinned scale MAC (`BOOKOO_MAC` also supported; leave empty to pair via Web Portal) |
 | `WEB_PORT` | `80` | Web Portal HTTP port (`0` to disable; auto-falls back to `8080` if busy) |
 | `KEEPALIVE_WHEN_OFF` | `true` | `true` = 0.00 g keepalive; `false` = Smart Standby |

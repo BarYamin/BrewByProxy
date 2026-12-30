@@ -243,8 +243,9 @@ let _activeBrewLive = false;
 let _scaleConnected = false;
 let _sseConnected = false;
 let _liveRenderMode = false;
-let _scaleType = 'bookoo';
-let _scaleBrand = 'BOOKOO';
+let _scaleType = 'none';
+let _scaleBrand = 'Scale';
+let _scaleBrandSynced = false;
 let _scaleCaps = null;
 
 function hasScaleCap(cap) {
@@ -254,21 +255,31 @@ function hasScaleCap(cap) {
 
 function syncScaleDriverUi(bk) {
   if (!bk) return;
-  const nextType = bk.scale_type || 'bookoo';
-  const nextBrand = bk.display_name || 'BOOKOO';
+  const nextType = bk.scale_type || 'none';
+  const nextBrand = bk.display_name || 'Scale';
   const nextCaps = (bk.capabilities && typeof bk.capabilities === 'object') ? bk.capabilities : null;
   _scaleType = nextType;
   _scaleCaps = nextCaps;
-  if (nextBrand !== _scaleBrand) {
+  if (!_scaleBrandSynced || nextBrand !== _scaleBrand) {
+    _scaleBrandSynced = true;
     _scaleBrand = nextBrand;
+    const isGeneric = !nextBrand || nextBrand.toLowerCase() === 'scale';
     const ctlTitle = document.getElementById('scaleControlsTitle');
-    if (ctlTitle) ctlTitle.textContent = `${nextBrand} Scale Controls`;
+    if (ctlTitle) ctlTitle.textContent = isGeneric ? 'Scale Controls' : `${nextBrand} Scale Controls`;
     const relDesc = document.getElementById('releaseDesc');
-    if (relDesc) relDesc.textContent = `Need the official ${nextBrand} app? Release the scale so your phone can connect:`;
+    if (relDesc) {
+      relDesc.textContent = isGeneric
+        ? 'Need the official scale app? Release the scale so your phone can connect:'
+        : `Need the official ${nextBrand} app? Release the scale so your phone can connect:`;
+    }
     const pairLink = document.getElementById('pairShortcut');
-    if (pairLink) pairLink.textContent = `Pair a ${nextBrand} scale →`;
+    if (pairLink) pairLink.textContent = isGeneric ? 'Pair a scale →' : `Pair a ${nextBrand} scale →`;
     const autoShutLbl = document.getElementById('autoShutdownLbl');
-    if (autoShutLbl) autoShutLbl.textContent = `Auto power-off ${nextBrand} when Linea Mini enters standby`;
+    if (autoShutLbl) {
+      autoShutLbl.textContent = isGeneric
+        ? 'Auto power-off scale when Linea Mini enters standby'
+        : `Auto power-off ${nextBrand} when Linea Mini enters standby`;
+    }
     document.querySelectorAll('.brand-name').forEach(el => { el.textContent = nextBrand; });
   }
   const tapHint = document.getElementById('tapGesturesHint');
@@ -663,7 +674,7 @@ function applyStatus(d) {
       if (scaleFw.update_available) {
         fwBanner.className = 'ota-banner show';
         document.getElementById('scaleFwBannerMsg').textContent =
-          `Update available: v${scaleFw.installed_version} → v${scaleFw.latest_version}. Click "Release BOOKOO (5 min)" below and update via the official BOOKOO N app.`;
+          `Update available: v${scaleFw.installed_version} → v${scaleFw.latest_version}. Click "Release ${_scaleBrand} (5 min)" below and update via the official BOOKOO N app.`;
         const notesWrap = document.getElementById('scaleFwNotesWrap');
         if (scaleFw.release_notes) {
           notesWrap.style.display = 'block';
@@ -791,7 +802,7 @@ function applyStatus(d) {
     document.getElementById('bleDebugCheck').checked = !!d.mini.ble_debug;
 
     if (d.mini.connected) {
-      const srcTag = d.bookoo.connected && d.bookoo.fresh ? '' : ' · 0.00g Keepalive';
+      const srcTag = sc.connected && sc.fresh ? '' : ' · 0.00g Keepalive';
       document.getElementById('lmSub').textContent =
         `Connected${d.mini.lm_bbw ? ' · LM BBW' : ''}${srcTag}${d.mini.streaming ? ` · ${d.mini.stream_hz} Hz` : ''}`;
     } else if (d.mini.client_subscribed) {
@@ -801,7 +812,8 @@ function applyStatus(d) {
         ? `Advertising ${d.mini.advertise_name} (Pairing/Test ${pairRem}s)`
         : `Advertising ${d.mini.advertise_name}`;
     } else {
-      document.getElementById('lmSub').textContent = `Smart Standby (advertises when ${_scaleBrand} turns ON)`;
+      const standbyScaleLabel = (_scaleBrand && _scaleBrand.toLowerCase() !== 'scale') ? _scaleBrand : 'scale';
+      document.getElementById('lmSub').textContent = `Smart Standby (advertises when ${standbyScaleLabel} turns ON)`;
     }
 
     document.getElementById('staticMac').textContent = d.mini.static_mac || 'Unavailable';

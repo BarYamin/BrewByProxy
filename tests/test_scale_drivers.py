@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 import json
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Optional
 
@@ -125,31 +126,79 @@ def test_flow_estimator_computes_slope_and_resets_on_jumps() -> None:
 
 def test_registry_resolution_and_legacy_state_compat(tmp_path, dummy_driver) -> None:
     state = tmp_path / "state.json"
-    # Missing state file -> bookoo default
-    assert scale_registry.resolve_scale_type("auto", state) == "bookoo"
-    # Legacy state.json without scale_type -> bookoo
+    # Missing state file -> neutral unbound backend (not bookoo)
+    assert scale_registry.resolve_scale_type("auto", state) == "none"
+    unbound = scale_registry.get_driver("none")
+    assert unbound is scale_registry.UNBOUND_DRIVER
+    assert unbound.display_name == "Scale"
+    assert not any(unbound.capabilities.to_dict().values())
+    # Legacy state.json WITH bound MAC but without scale_type -> bookoo (migration compat)
     state.write_text(json.dumps({"bookoo_mac": BOOKOO_MAC, "bookoo_name": "BOOKOO_SC"}), encoding="utf-8")
     assert scale_registry.resolve_scale_type("auto", state) == "bookoo"
-    # Saved custom scale type -> resolves to custom driver
+    # Saved scale_mac + custom scale type -> resolves to custom driver (even without legacy bookoo_mac)
     state.write_text(
-        json.dumps({"bookoo_mac": MOCK_MAC, "bookoo_name": "DummyScale", "scale_type": "dummy_scale"}),
+        json.dumps({"scale_mac": MOCK_MAC, "scale_name": "DummyScale", "scale_type": "dummy_scale"}),
         encoding="utf-8",
     )
     assert scale_registry.resolve_scale_type("auto", state) == "dummy_scale"
     # Fixed override wins over saved type
     assert scale_registry.resolve_scale_type("bookoo", state) == "bookoo"
-    # Stale type without bound MAC -> ignored
+    # Stale type without bound MAC -> neutral unbound backend
     state.write_text(json.dumps({"scale_type": "dummy_scale"}), encoding="utf-8")
-    assert scale_registry.resolve_scale_type("auto", state) == "bookoo"
-    # Unknown scale_type in state -> falls back to bookoo
+    assert scale_registry.resolve_scale_type("auto", state) == "none"
+    # Unknown scale_type in state -> neutral unbound backend (never silently assumes bookoo)
     state.write_text(json.dumps({"bookoo_mac": MOCK_MAC, "scale_type": "unknown"}), encoding="utf-8")
-    assert scale_registry.resolve_scale_type("auto", state) == "bookoo"
+    assert scale_registry.resolve_scale_type("auto", state) == "none"
     # Invalid CLI setting exits
     with pytest.raises(SystemExit):
         scale_registry.resolve_scale_type("not_a_driver", state)
-    # Scan types in auto vs fixed mode
+    # Scan types in auto/unbound vs fixed mode
+    assert set(scale_registry.resolve_scan_types("auto", "none")) >= {"bookoo", "dummy_scale"}
     assert set(scale_registry.resolve_scan_types("auto", "bookoo")) >= {"bookoo", "dummy_scale"}
     assert scale_registry.resolve_scan_types("dummy_scale", "dummy_scale") == ("dummy_scale",)
+
+
+@pytest.mark.asyncio
+async def test_unbound_client_scans_all_drivers_and_switches_on_bind(monkeypatch, tmp_path, dummy_driver) -> None:
+    found = {
+        BOOKOO_MAC: _adv("BOOKOO_SC 123456", BOOKOO_MAC, rssi=-55),
+        MOCK_MAC: _adv("DummyScale Pro", MOCK_MAC, rssi=-62),
+    }
+
+    class _FakeScanner:
+        @staticmethod
+        async def discover(**_kwargs):
+            return found
+
+    monkeypatch.setattr(scale_base, "BleakScanner", _FakeScanner)
+
+    state = tmp_path / "state.json"
+    client = scale_base.UnboundScaleClient(
+        BridgeSession(),
+        state_file=state,
+        scan_types=scale_registry.resolve_scan_types("auto", "none"),
+    )
+    switches: list[str] = []
+    client.on_scale_type_changed = switches.append
+
+    results = await client.scan_nearby()
+    assert [(r["address"], r["type"], r["display_name"]) for r in results] == [
+        (BOOKOO_MAC, "bookoo", "BOOKOO"),
+        (MOCK_MAC, "dummy_scale", "DummyScale"),
+    ]
+
+    await client.bind_scale(MOCK_MAC, "DummyScale Pro")
+    saved = json.loads(state.read_text(encoding="utf-8"))
+    assert (saved["scale_mac"], saved["scale_type"]) == (MOCK_MAC, "dummy_scale")
+    assert switches == ["dummy_scale"]
+    assert scale_registry.resolve_scale_type("auto", state) == "dummy_scale"
+
+    portal_core = (Path(__file__).resolve().parents[1] / "src" / "brewbyproxy" / "static" / "portal_core.js").read_text(
+        encoding="utf-8"
+    )
+    assert "let _scaleType = 'none';" in portal_core
+    assert "let _scaleBrand = 'Scale';" in portal_core
+    assert "d.bookoo.connected" not in portal_core
 
 
 @pytest.mark.asyncio

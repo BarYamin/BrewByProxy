@@ -100,6 +100,13 @@ class ScaleCapabilities:
         return {k: bool(v) for k, v in asdict(self).items()}
 
 
+UNBOUND_CAPABILITIES = ScaleCapabilities(
+    tare=False,
+    timer=False,
+    release_for_app=False,
+)
+
+
 @dataclass(frozen=True)
 class ScaleDriver:
     """Registry entry describing a supported physical BLE scale backend."""
@@ -858,3 +865,32 @@ class BaseScaleClient:
             self._state_file.write_text(json.dumps(existing, indent=2), encoding="utf-8")
         except Exception as exc:
             log.debug("Could not persist bound scale MAC to %s: %s", self._state_file, exc)
+
+
+class UnboundScaleClient(BaseScaleClient):
+    """Scale-agnostic idle backend used when ``SCALE_TYPE=auto`` and no scale is paired.
+
+    Never connects to a scale on its own, hides all brand-specific controls via
+    ``UNBOUND_CAPABILITIES``, and scans across all registered drivers so the user
+    can pair any supported scale from the Web Portal and switch seamlessly into
+    its driver.
+    """
+
+    SCALE_TYPE = "none"
+    DISPLAY_NAME = "Scale"
+    SCALE_LABEL = "BLE Scale"
+    CAPABILITIES = UNBOUND_CAPABILITIES
+
+    def matches_advertisement(
+        self,
+        device: BLEDevice,
+        adv: AdvertisementData,
+        bound_mac: Optional[str] = None,
+    ) -> bool:
+        return False
+
+    async def _write_command(self, client: BleakClient, label: str, payload: bytes) -> None:
+        return None
+
+    async def _connect_and_stream_once(self, device: BLEDevice | str, *, direct: bool = False) -> None:
+        return None

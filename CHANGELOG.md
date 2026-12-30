@@ -4,6 +4,12 @@ All notable changes to **BrewByProxy** (formerly `bookoo-lm-pi`) are documented 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- **Scale-agnostic unpaired default (`scale_registry.py`, `scale_base.py`, `main.py`, `portal_core.js`):** When `SCALE_TYPE=auto` and no scale is paired (or after clicking **Forget Scale**), the bridge now runs a neutral `UnboundScaleClient` (`scale_type="none"`, `display_name="Scale"`, all brand-specific capabilities hidden) instead of defaulting to `"bookoo"`. Portal scans still discover all registered scale drivers and seamlessly switch backends on pair; legacy pre-v2.0.0 `state.json` files with a bound MAC and no `scale_type` still resolve to `"bookoo"` for backwards compatibility.
+- **Automatic beta release pruning (`release.yml`, `packaging/prune-beta-releases.py`):** Automatically prunes older beta GitHub Releases (keeping the latest 2 during a beta cycle and removing all superseded prereleases when a stable release publishes, without deleting protected git tags).
+
 ## [2.0.2] - 2026-12-27
 
 ### Added

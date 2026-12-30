@@ -227,6 +227,12 @@ async def run_daemon(
     async def _forget_bookoo() -> None:
         await bookoo_client.forget_scale()
         scale_fw.clear_scale_info()
+        if (
+            (scale_type_setting or "auto").strip().lower() == "auto"
+            and scale_type != scale_registry.UNBOUND_SCALE_TYPE
+            and bookoo_client.on_scale_type_changed is not None
+        ):
+            bookoo_client.on_scale_type_changed(scale_registry.UNBOUND_SCALE_TYPE)
 
     async def _check_scale_fw() -> dict[str, Any]:
         return await scale_fw.check_now(session.bookoo_model)
@@ -644,7 +650,7 @@ def cli() -> None:
         "--scale-type",
         default=os.environ.get("SCALE_TYPE", "auto"),
         choices=list(scale_registry.scale_type_choices()),
-        help="Scale backend: auto (default: bound scale type, bookoo if none) or a registered driver ID",
+        help="Scale backend: auto (default: bound scale type, unpaired until paired via Web Portal) or a registered driver ID",
     )
     parser.add_argument(
         "--state-file",

@@ -3,11 +3,13 @@
 ``SCALE_TYPE`` (env) / ``--scale-type`` selects the active scale backend:
 
 * ``auto`` (default): resolves to the ``scale_type`` stored with the bound scale in ``state.json``,
-  defaulting to ``bookoo`` when nothing is bound or on legacy state files without ``scale_type``.
+  staying in a neutral unpaired backend (``none`` / ``UnboundScaleClient``) when nothing is bound.
+  Legacy pre-v2.0.0 state files that already have a bound MAC but no ``scale_type`` key continue
+  to resolve to ``bookoo`` for backwards compatibility.
   Portal scans discover all registered scale drivers; binding a scale belonging to a different
   driver saves the new type and restarts the daemon cleanly (exit ``75``) so systemd brings it back
   with the matching backend.
-* ``<driver_id>`` (e.g. ``bookoo``): pins the active backend and restricts scans to that driver.
+* ``<driver_id>`` (e.g. ``bookoo``, ``felicita``): pins the active backend and restricts scans to that driver.
 """
 
 from __future__ import annotations
@@ -20,12 +22,27 @@ from typing import Optional, Sequence
 from bleak.backends.device import BLEDevice
 from bleak.backends.scanner import AdvertisementData
 
-from .scale_base import ScaleDriver
+from .scale_base import (
+    UNBOUND_CAPABILITIES,
+    ScaleDriver,
+    UnboundScaleClient,
+)
 
 log = logging.getLogger(__name__)
 
-DEFAULT_SCALE_TYPE = "bookoo"
+UNBOUND_SCALE_TYPE = "none"
+LEGACY_SCALE_TYPE = "bookoo"
+DEFAULT_SCALE_TYPE = UNBOUND_SCALE_TYPE
 RESTART_EXIT_CODE = 75  # EX_TEMPFAIL: systemd Restart=always starts the bridge with the new backend
+
+UNBOUND_DRIVER = ScaleDriver(
+    scale_type=UNBOUND_SCALE_TYPE,
+    display_name=UnboundScaleClient.DISPLAY_NAME,
+    default_label=UnboundScaleClient.SCALE_LABEL,
+    capabilities=UNBOUND_CAPABILITIES,
+    client_cls=UnboundScaleClient,
+    matches_advertisement=lambda _dev, _adv, _mac: False,
+)
 
 _DRIVERS: dict[str, ScaleDriver] = {}
 _BUILTINS_LOADED = False
@@ -34,7 +51,7 @@ _BUILTINS_LOADED = False
 def register_driver(driver: ScaleDriver) -> ScaleDriver:
     """Registers a physical scale driver by its lowercase ``scale_type`` key."""
     key = driver.scale_type.strip().lower()
-    if not key or key == "auto":
+    if not key or key in ("auto", UNBOUND_SCALE_TYPE):
         raise ValueError(f"Invalid scale driver type: {driver.scale_type!r}")
     _DRIVERS[key] = driver
     return driver
@@ -53,20 +70,22 @@ def _ensure_builtins_loaded() -> None:
 
 
 def get_driver(scale_type: str) -> ScaleDriver:
-    """Returns the registered ``ScaleDriver`` for ``scale_type`` (raises KeyError if unknown)."""
+    """Returns the ``ScaleDriver`` for ``scale_type`` (``none`` -> ``UNBOUND_DRIVER``; raises KeyError if unknown)."""
     _ensure_builtins_loaded()
-    key = (scale_type or DEFAULT_SCALE_TYPE).strip().lower()
+    key = (scale_type or UNBOUND_SCALE_TYPE).strip().lower()
+    if key == UNBOUND_SCALE_TYPE:
+        return UNBOUND_DRIVER
     return _DRIVERS[key]
 
 
 def list_drivers() -> tuple[ScaleDriver, ...]:
-    """Returns all registered scale drivers in registration order."""
+    """Returns all registered physical scale drivers in registration order."""
     _ensure_builtins_loaded()
     return tuple(_DRIVERS.values())
 
 
 def driver_types() -> tuple[str, ...]:
-    """Returns all registered driver IDs (e.g. ``('bookoo', ...)``)."""
+    """Returns all registered physical driver IDs (e.g. ``('bookoo', 'felicita')``)."""
     _ensure_builtins_loaded()
     return tuple(_DRIVERS.keys())
 
@@ -101,10 +120,13 @@ def load_saved_scale_type(state_file: Optional[Path]) -> Optional[str]:
     except (OSError, ValueError) as exc:
         log.warning("Could not read scale type from %s: %s", state_file, exc)
         return None
-    if not data.get("bookoo_mac"):
+    bound_mac = str(data.get("scale_mac") or data.get("bookoo_mac") or "").strip()
+    if not bound_mac:
         return None
-    saved = str(data.get("scale_type") or DEFAULT_SCALE_TYPE).strip().lower()
-    return saved if saved in _DRIVERS else None
+    raw_type = str(data.get("scale_type") or "").strip().lower()
+    if not raw_type:
+        return LEGACY_SCALE_TYPE
+    return raw_type if raw_type in _DRIVERS else None
 
 
 def resolve_scale_type(setting: Optional[str], state_file: Optional[Path]) -> str:
@@ -116,12 +138,12 @@ def resolve_scale_type(setting: Optional[str], state_file: Optional[Path]) -> st
         raise SystemExit(f"SCALE_TYPE must be one of {', '.join(valid)}, got {setting!r}")
     if choice != "auto":
         return choice
-    return load_saved_scale_type(state_file) or DEFAULT_SCALE_TYPE
+    return load_saved_scale_type(state_file) or UNBOUND_SCALE_TYPE
 
 
 def resolve_scan_types(setting: Optional[str], active_scale_type: str) -> tuple[str, ...]:
     """Driver IDs included in Web Portal discovery scans."""
     _ensure_builtins_loaded()
-    if (setting or "auto").strip().lower() == "auto":
+    if (setting or "auto").strip().lower() == "auto" or active_scale_type == UNBOUND_SCALE_TYPE:
         return driver_types()
     return (active_scale_type,)
