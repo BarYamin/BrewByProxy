@@ -4,11 +4,11 @@ All notable changes to **BrewByProxy** (formerly `bookoo-lm-pi`) are documented 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.0.3] - 2026-12-30
 
 ### Added
 - **Bluetooth Comms pause/resume toggle (System tab, `POST /api/config {"bluetooth_enabled": bool}`):** Lets you turn off all BLE scale connections, scanning, and Linea Mini advertising from the Web Portal while keeping the Web Portal, shot history, logs, and OTA online — persisted across restarts and ideal when testing another BrewByProxy instance nearby without BLE pairing collisions.
-- **Timemore Black Mirror Dot (`TES017`) & Basic 3 Link (`TES016`) scale driver (`timemore_protocol.py`, `timemore_client.py`):** Implemented from TIMEMORE's official [open-scale-protocol](https://github.com/TIMEMORE-COFFEE/open-scale-protocol) (`0xFFF0` / `0xFFF1` / `0xFFF2`, `0xA55A` framing with CRC-16/IBM; `SCALE_TYPE=timemore` or discovered automatically under `auto`). Supports 10 Hz weight, native flow & timer, battery, tare, timer start/stop/reset, remote power-off (`0x0B`), auto-shutdown on Linea Mini standby, app release, automatic grams enforcement on connect, and Brew-by-Weight safety drops on non-gram (`oz`) or overload frames.
+- **Timemore Black Mirror Dot (`TES017`) & Basic 3 Link (`TES016`) scale driver (`scales/timemore/open_scale_protocol.py`, `scales/timemore/open_scale_client.py`):** Implemented from TIMEMORE's official [open-scale-protocol](https://github.com/TIMEMORE-COFFEE/open-scale-protocol) (`0xFFF0` / `0xFFF1` / `0xFFF2`, `0xA55A` framing with CRC-16/IBM; `SCALE_TYPE=timemore` or discovered automatically under `auto`). Supports 10 Hz weight, native flow & timer, battery, tare, timer start/stop/reset, remote power-off (`0x0B`), auto-shutdown on Linea Mini standby, app release, automatic grams enforcement on connect, and Brew-by-Weight safety drops on non-gram (`oz`) or overload frames.
 - **Supported Scales & Validation Status table (`README.md`):** Clearly documents every supported scale, its `SCALE_TYPE`, capabilities, and hardware validation status (marking BOOKOO Mini as hardware-validated by `@BarYamin`, Felicita Arc as validated by `@thiesschneider`, and spec-based drivers as awaiting community hardware confirmation).
 
 ### Changed
