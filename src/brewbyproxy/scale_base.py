@@ -199,6 +199,7 @@ class BaseScaleClient:
         self._stale_guard = bluez_recovery.StaleDiscoveryGuard()
         self._cmd_queue: asyncio.Queue[tuple[str, bytes, float]] = asyncio.Queue(maxsize=16)
         self._running = False
+        self._bluetooth_enabled = True
         self._scanning = False
         self._scan_paused_until = 0.0
         self._released_until = 0.0
@@ -238,6 +239,31 @@ class BaseScaleClient:
     @property
     def is_scanning(self) -> bool:
         return self._scanning
+
+    @property
+    def bluetooth_enabled(self) -> bool:
+        return self._bluetooth_enabled
+
+    def is_link_paused(self, now: Optional[float] = None) -> bool:
+        """True when BLE scale comms are paused (Bluetooth toggle OFF or app release window)."""
+        return (not self._bluetooth_enabled) or self.is_released(now=now)
+
+    async def set_bluetooth_enabled(self, enabled: bool) -> bool:
+        """Enables or pauses all BLE scale scanning and connections without shutting down the daemon."""
+        flag = bool(enabled)
+        self._bluetooth_enabled = flag
+        if not flag:
+            self._prefer_direct_reconnect = False
+            self._unexpected_drop_at = None
+            self._reconnect_attempt_num = 0
+            self._scan_misses = 0
+            await self._disconnect_quietly()
+            self._session.mark_scale_disconnected()
+            if self.on_live_update is not None:
+                self.on_live_update()
+        else:
+            self._scan_paused_until = 0.0
+        return self._bluetooth_enabled
 
     @property
     def last_rssi(self) -> Optional[int]:
@@ -484,6 +510,8 @@ class BaseScaleClient:
 
     async def scan_nearby(self, timeout: float = 5.0) -> list[dict[str, object]]:
         """On-demand discovery scan for the Web Portal across all enabled scale drivers."""
+        if not self._bluetooth_enabled:
+            raise RuntimeError("Bluetooth comms are turned off (enable in System tab to scan)")
         from . import scale_registry
 
         scanner_cls = self._scanner_cls()
@@ -711,7 +739,7 @@ class BaseScaleClient:
         )
         while self._running:
             try:
-                if not self._bound_mac:
+                if not self._bound_mac or not self._bluetooth_enabled:
                     await asyncio.sleep(0.5)
                     continue
 

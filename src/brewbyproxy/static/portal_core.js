@@ -32,6 +32,7 @@ async function handleAuthExpired() {
 const VALID_TABS = ['live', 'scale', 'brew', 'labs', 'system'];
 const NEW_FEATURES = [
   { id: 'smart_flush_filter', tab: 'labs', el: 'smartFlushFilterRow' },
+  { id: 'bluetooth_toggle', tab: 'system', el: 'btEnabledRow' },
 ];
 const SEEN_FEATURES_KEY = 'bbp_seen_features';
 const LEGACY_SEEN_FEATURES_KEY = 'bk_seen_features';
@@ -333,14 +334,17 @@ function connDebugRows(d) {
   const caps = bk.capabilities || {};
   const relRem = bk.released_remaining_s || 0;
   const yn = v => (v ? 'yes' : 'no');
+  const btEnabled = mini.bluetooth_enabled !== false;
   let scaleState = 'not paired';
-  if (relRem > 0) scaleState = `released (${fmtCountdown(relRem)} left)`;
+  if (!btEnabled) scaleState = 'paused (Bluetooth off)';
+  else if (relRem > 0) scaleState = `released (${fmtCountdown(relRem)} left)`;
   else if (bk.connected && bk.fresh) scaleState = 'connected, streaming';
   else if (bk.connected) scaleState = 'connected, no fresh weight';
   else if (bk.scanning) scaleState = 'scanning';
   else if (bk.bound_mac) scaleState = 'waiting for scale';
   let miniState = 'standby (not advertising)';
-  if (mini.connected) miniState = mini.streaming ? `connected, streaming ${mini.stream_hz} Hz` : 'connected';
+  if (!btEnabled) miniState = 'paused (Bluetooth off)';
+  else if (mini.connected) miniState = mini.streaming ? `connected, streaming ${mini.stream_hz} Hz` : 'connected';
   else if (mini.client_subscribed) miniState = 'subscribed, awaiting IDENTIFY';
   else if (mini.advertising) miniState = 'advertising';
   const rows = [
@@ -361,6 +365,7 @@ function connDebugRows(d) {
     ['LM BBW mode', yn(mini.lm_bbw)],
     ['Notify transport', mini.notify_transport || '—'],
     ['Scale off', mini.keepalive_when_off ? '0.00 g keepalive' : 'Smart Standby'],
+    ['Bluetooth comms', btEnabled ? 'enabled' : 'paused (System tab)'],
     ['BLE debug log', yn(mini.ble_debug)],
   );
   return rows;
@@ -371,14 +376,16 @@ function connDebugRows(d) {
 function connStripState(d) {
   const bk = d.scale || d.bookoo || {};
   const mini = d.mini || {};
+  const btEnabled = mini.bluetooth_enabled !== false;
   const released = (bk.released_remaining_s || 0) > 0;
   let bkState = 'wait';
-  if (!bk.bound_mac || released) bkState = 'alert';
+  if (!btEnabled) bkState = 'off';
+  else if (!bk.bound_mac || released) bkState = 'alert';
   else if (bk.connected && bk.fresh) bkState = 'ok';
   const hasBatt = bkState === 'ok' && typeof bk.battery === 'number';
   const level = hasBatt ? Math.max(0, Math.min(100, bk.battery)) : null;
   const batt = level === null ? '' : (level < 10 ? 'crit' : (level < 20 ? 'low' : ''));
-  const lmState = mini.connected ? 'ok' : ((mini.advertising || mini.client_subscribed) ? 'wait' : 'off');
+  const lmState = !btEnabled ? 'off' : (mini.connected ? 'ok' : ((mini.advertising || mini.client_subscribed) ? 'wait' : 'off'));
   const shot = d.active_shot;
   const filterOn = !!mini.smart_flush_filter;
   const shotLive = !!(
@@ -387,14 +394,16 @@ function connStripState(d) {
     && (!filterOn || shot.cup_present || (shot.first_drop_s !== null && shot.first_drop_s !== undefined))
   );
   const brewing = lmState === 'ok' && (shotLive || (filterOn ? !!mini.brew_by_time_active : !!mini.timer_running));
-  const bkTip = {
+  const bkTip = !btEnabled ? 'Bluetooth paused (System tab)' : {
     ok: batt === 'crit' ? `Charge the ${_scaleBrand} now – ${level}%`
       : (batt === 'low' ? `Charge the ${_scaleBrand} soon – ${level}%`
         : `${_scaleBrand} connected${level === null ? '' : ` – battery ${level}%`}`),
     wait: bk.connected ? `${_scaleBrand} connected, waiting for weight` : `${_scaleBrand} asleep or out of range`,
     alert: released ? `${_scaleBrand} released for the phone app` : 'No scale paired',
   }[bkState];
-  const lmTip = { ok: brewing ? 'Linea Mini brewing' : 'Linea Mini connected', wait: 'Linea Mini on standby', off: 'Linea Mini not connected' }[lmState];
+  const lmTip = !btEnabled
+    ? 'Linea Mini advertising paused (Bluetooth off)'
+    : { ok: brewing ? 'Linea Mini brewing' : 'Linea Mini connected', wait: 'Linea Mini on standby', off: 'Linea Mini not connected' }[lmState];
   return { bk: bkState, lm: lmState, level, batt, brewing, bkTip, lmTip };
 }
 
@@ -620,8 +629,9 @@ function applyStatus(d) {
       : `Release ${_scaleBrand} (5 min)`;
     relBtn.className = releaseActive ? 'primary' : '';
 
+    const btEnabled = d.mini.bluetooth_enabled !== false;
     const scaleDot = document.getElementById('bkDot');
-    scaleDot.className = 'dot ' + (sc.connected && sc.fresh ? 'ok' : ((sc.bound_mac && !releaseActive) ? 'wait' : ''));
+    scaleDot.className = 'dot ' + (!btEnabled ? '' : (sc.connected && sc.fresh ? 'ok' : ((sc.bound_mac && !releaseActive) ? 'wait' : '')));
     document.getElementById('forgetBtn').disabled = !sc.bound_mac;
     document.getElementById('bkTitle').textContent = sc.bound_name ? `${_scaleBrand} · ${sc.bound_name}` : `${_scaleBrand} Scale`;
     const scaleMeta = [];
@@ -630,11 +640,13 @@ function applyStatus(d) {
     if (sc.current_mode_label) scaleMeta.push(sc.current_mode_label);
     if (sc.serial_number) scaleMeta.push(sc.serial_number);
     const scaleMetaStr = scaleMeta.length ? ` · ${scaleMeta.join(' · ')}` : '';
-    document.getElementById('bkSub').textContent = releaseActive
-      ? `Released for official ${_scaleBrand} app (${fmtCountdown(relRem)} left)`
-      : (sc.connected
-        ? `Connected (${sc.battery}%)${scaleMetaStr} · ${sc.bound_mac || ''}`
-        : (sc.bound_mac ? `Waiting for ${sc.bound_mac}...` : 'No scale paired — click Scan Scales to choose one'));
+    document.getElementById('bkSub').textContent = !btEnabled
+      ? 'Bluetooth comms paused (re-enable in System tab)'
+      : (releaseActive
+        ? `Released for official ${_scaleBrand} app (${fmtCountdown(relRem)} left)`
+        : (sc.connected
+          ? `Connected (${sc.battery}%)${scaleMetaStr} · ${sc.bound_mac || ''}`
+          : (sc.bound_mac ? `Waiting for ${sc.bound_mac}...` : 'No scale paired — click Scan Scales to choose one')));
     const pairShortcut = document.getElementById('pairShortcut');
     if (pairShortcut) pairShortcut.style.display = sc.bound_mac ? 'none' : 'inline-block';
     const scaleFw = sc.firmware_update || null;
@@ -800,8 +812,19 @@ function applyStatus(d) {
       bbtSecInput.value = Number(d.mini.brew_by_time_sec).toFixed(1);
     }
     document.getElementById('bleDebugCheck').checked = !!d.mini.ble_debug;
+    const btChk = document.getElementById('btEnabledCheck');
+    if (btChk) btChk.checked = btEnabled;
+    const btBadge = document.getElementById('btStatusBadge');
+    if (btBadge) {
+      btBadge.textContent = btEnabled ? 'Active' : 'Paused';
+      btBadge.className = 'badge ' + (btEnabled ? 'ok' : 'fast');
+    }
+    const pairBtnEl = document.getElementById('pairBtn');
+    if (pairBtnEl) pairBtnEl.disabled = !btEnabled;
 
-    if (d.mini.connected) {
+    if (!btEnabled) {
+      document.getElementById('lmSub').textContent = 'Bluetooth comms paused (re-enable in System tab)';
+    } else if (d.mini.connected) {
       const srcTag = sc.connected && sc.fresh ? '' : ' · 0.00g Keepalive';
       document.getElementById('lmSub').textContent =
         `Connected${d.mini.lm_bbw ? ' · LM BBW' : ''}${srcTag}${d.mini.streaming ? ` · ${d.mini.stream_hz} Hz` : ''}`;

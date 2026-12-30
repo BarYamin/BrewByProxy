@@ -357,6 +357,17 @@
 
   <section class="tab-panel" id="tab-system" role="tabpanel">
     <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+        <h2 style="margin:0">Bluetooth Comms</h2>
+        <span class="badge ok" id="btStatusBadge">Active</span>
+      </div>
+      <label class="toggle-row" id="btEnabledRow" style="margin-top:0;padding-top:2px;border-top:none">
+        <input type="checkbox" id="btEnabledCheck" checked onchange="toggleBluetoothEnabled(this.checked)" />
+        <span><span class="opt-title">Enable Bluetooth comms</span> <span class="sub">(turn OFF to pause all BLE scale connections &amp; Linea Mini advertising while keeping the Web Portal online — useful when testing another BrewByProxy instance)</span></span>
+      </label>
+    </div>
+
+    <div class="card">
       <h2>Software Update (OTA)</h2>
       <div class="sub" style="margin-bottom:8px">
         GitHub Releases (<span id="ghRepo">BarYamin/BrewByProxy</span> · <strong id="ghChannelState" style="color:#4fc3f7">Stable</strong>)

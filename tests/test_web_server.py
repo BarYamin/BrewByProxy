@@ -1447,3 +1447,96 @@ async def test_canonical_scale_routes_and_legacy_bookoo_aliases() -> None:
     k_a = ws.WebPortalServer._event_change_key({"scale": {"grams": 10.0}, "mini": {}})
     k_b = ws.WebPortalServer._event_change_key({"scale": {"grams": 12.5}, "mini": {}})
     assert k_a != k_b
+
+
+@pytest.mark.asyncio
+async def test_bluetooth_comms_toggle_pauses_ble_and_gates_scan_and_pairing(tmp_path) -> None:
+    import json
+    from brewbyproxy import web_server as ws
+    from brewbyproxy.scale_base import UnboundScaleClient
+    from brewbyproxy.state_machine import BridgeSession
+
+    # 1. BridgeSession suppresses advertising & keepalive when bluetooth_enabled is False
+    session = BridgeSession()
+    session.keepalive_when_off = True
+    session.start_pairing(180.0)
+    assert session.should_advertise() is True
+    assert session.should_emit_zero_keepalive() is True
+    session.bluetooth_enabled = False
+    assert session.should_advertise() is False
+    assert session.should_emit_zero_keepalive() is False
+
+    # 2. BaseScaleClient disconnects, marks link paused, and refuses scans while Bluetooth is off
+    disconnected_calls: list[bool] = []
+
+    class _FakeClient:
+        is_connected = True
+
+        async def disconnect(self) -> None:
+            disconnected_calls.append(True)
+
+    scale = UnboundScaleClient(session=session, state_file=tmp_path / "state.json")
+    scale._client = _FakeClient()  # type: ignore[assignment]
+    assert scale.is_link_paused() is False
+    assert await scale.set_bluetooth_enabled(False) is False
+    assert disconnected_calls == [True]
+    assert scale.is_link_paused() is True
+    with pytest.raises(RuntimeError, match="Bluetooth comms are turned off"):
+        await scale.scan_nearby()
+    assert await scale.set_bluetooth_enabled(True) is True
+    assert scale.is_link_paused() is False
+
+    # 3. WebPortalServer dispatches POST /api/config bluetooth_enabled and returns 409 on scan/pairing when off
+    bt_state = [True]
+
+    async def fake_set_bt(val: bool) -> bool:
+        bt_state[0] = bool(val)
+        return bt_state[0]
+
+    async def fake_scan():
+        if not bt_state[0]:
+            raise RuntimeError("Bluetooth comms are turned off (enable in System tab to scan)")
+        return []
+
+    async def fake_start_pairing() -> int:
+        if not bt_state[0]:
+            raise RuntimeError("Bluetooth comms are turned off (enable in System tab)")
+        return 180
+
+    server = ws.WebPortalServer(
+        callbacks=ws.PortalCallbacks(
+            get_status=lambda: {"mini": {"bluetooth_enabled": bt_state[0]}},
+            scan_bookoo=fake_scan,
+            bind_bookoo=lambda _a, _n: None,  # type: ignore[arg-type]
+            forget_bookoo=lambda: None,  # type: ignore[arg-type]
+            tare_bookoo=lambda: True,  # type: ignore[arg-type]
+            set_advertise_name=lambda n: n,  # type: ignore[arg-type]
+            set_keepalive_when_off=lambda v: v,  # type: ignore[arg-type]
+            start_pairing=fake_start_pairing,
+            stop_pairing=lambda: None,  # type: ignore[arg-type]
+            clear_logs=lambda: None,
+            set_bluetooth_enabled=fake_set_bt,
+        )
+    )
+    status, _ct, raw = await server._dispatch(
+        "POST", "/api/config", json.dumps({"bluetooth_enabled": False}).encode("utf-8")
+    )
+    assert status == "200 OK"
+    assert json.loads(raw.decode("utf-8"))["bluetooth_enabled"] is False
+
+    st_scan, _ct, raw_scan = await server._dispatch("POST", "/api/scale/scan", b"")
+    assert st_scan == "409 Conflict"
+    assert "Bluetooth comms are turned off" in json.loads(raw_scan.decode("utf-8"))["error"]
+
+    st_pair, _ct, raw_pair = await server._dispatch("POST", "/api/pairing/start", b"")
+    assert st_pair == "409 Conflict"
+    assert "Bluetooth comms are turned off" in json.loads(raw_pair.decode("utf-8"))["error"]
+
+    # 4. SSE change key detects bluetooth_enabled transitions & Portal HTML exposes toggle
+    assert ws.WebPortalServer._event_change_key({"mini": {"bluetooth_enabled": True}}) != (
+        ws.WebPortalServer._event_change_key({"mini": {"bluetooth_enabled": False}})
+    )
+    assert 'id="btEnabledCheck"' in ws.PORTAL_HTML
+    assert 'id="btStatusBadge"' in ws.PORTAL_HTML
+    assert "toggleBluetoothEnabled(" in ws.PORTAL_HTML
+    assert "bluetooth_toggle" in ws.PORTAL_HTML

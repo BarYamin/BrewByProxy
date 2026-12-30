@@ -113,6 +113,7 @@ class PortalCallbacks:
     stop_pairing: Callable[[], Awaitable[None]]
     clear_logs: Callable[[], None]
     set_ble_debug: Optional[Callable[[bool], Awaitable[bool]]] = None
+    set_bluetooth_enabled: Optional[Callable[[bool], Awaitable[bool]]] = None
     set_auto_shutdown_on_standby: Optional[Callable[[bool], Awaitable[bool]]] = None
     set_ready_chime_enabled: Optional[Callable[[bool], Awaitable[bool]]] = None
     set_timer_start_on_first_drop: Optional[Callable[[bool], Awaitable[bool]]] = None
@@ -503,7 +504,10 @@ class WebPortalServer:
             path = "/api/scale/" + path[len("/api/bookoo/"):]
 
         if method == "POST" and path == "/api/scale/scan":
-            scales = await self._cb.scan_bookoo()
+            try:
+                scales = await self._cb.scan_bookoo()
+            except RuntimeError as exc:
+                return self._json_err("409 Conflict", str(exc))
             return self._json_ok({"scales": scales})
 
         if method == "POST" and path == "/api/scale/bind":
@@ -734,7 +738,10 @@ class WebPortalServer:
             return self._json_ok({"ok": True, "released_remaining_s": 0})
 
         if method == "POST" and path == "/api/pairing/start":
-            rem = await self._cb.start_pairing()
+            try:
+                rem = await self._cb.start_pairing()
+            except RuntimeError as exc:
+                return self._json_err("409 Conflict", str(exc))
             return self._json_ok({"ok": True, "pairing_remaining_s": rem})
 
         if method == "POST" and path == "/api/pairing/stop":
@@ -803,6 +810,10 @@ class WebPortalServer:
                     return self._json_err("400 Bad Request", str(exc))
             if "ble_debug" in req and self._cb.set_ble_debug is not None:
                 resp["ble_debug"] = await self._cb.set_ble_debug(bool(req.get("ble_debug")))
+            if "bluetooth_enabled" in req and self._cb.set_bluetooth_enabled is not None:
+                resp["bluetooth_enabled"] = await self._cb.set_bluetooth_enabled(
+                    bool(req.get("bluetooth_enabled"))
+                )
             if "update_channel" in req and self._cb.ota_set_channel is not None:
                 resp["update_channel"] = await self._cb.ota_set_channel(str(req.get("update_channel") or "stable"))
             return self._json_ok(resp)
@@ -927,6 +938,7 @@ class WebPortalServer:
             mini.get("notify_transport"),
             bool(mini.get("keepalive_when_off")),
             bool(mini.get("ble_debug")),
+            bool(mini.get("bluetooth_enabled", True)),
             bool(mini.get("advertising")),
             bool(mini.get("connected")),
             bool(mini.get("client_subscribed")),

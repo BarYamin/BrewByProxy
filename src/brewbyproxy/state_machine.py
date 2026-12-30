@@ -155,6 +155,7 @@ class BridgeSession:
         self.brew_by_time_from_first_drop = False
         self._bbt_synth = BbtCurveSynthesizer(clock=clock)
         self.ble_debug = False
+        self.bluetooth_enabled = True
         self._pairing_until = 0.0
 
     def start_pairing(self, duration_sec: float = 180.0) -> None:
@@ -174,9 +175,13 @@ class BridgeSession:
         return int(rem) if rem > 0 else 0
 
     def should_emit_zero_keepalive(self) -> bool:
+        if not self.bluetooth_enabled:
+            return False
         return (not self.is_weight_fresh()) and (self.is_pairing_active() or self.keepalive_when_off)
 
     def should_advertise(self) -> bool:
+        if not self.bluetooth_enabled:
+            return False
         return self.is_weight_fresh() or self.is_pairing_active() or self.keepalive_when_off
 
     @property

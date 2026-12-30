@@ -250,7 +250,7 @@ class TimemoreBleClient(BaseScaleClient):
                 self._reconnect_attempt_num = 0
                 self._scan_misses = 0
                 self._shutdown_requested_at = 0.0
-            elif rx_frames > 0 and self._running and not self.is_released():
+            elif rx_frames > 0 and self._running and not self.is_link_paused():
                 self._prefer_direct_reconnect = True
                 self._last_direct_connect_at = 0.0
                 self._unexpected_drop_at = now_disc
@@ -316,7 +316,7 @@ class TimemoreBleClient(BaseScaleClient):
                 addr,
                 rec_note,
             )
-            while self._running and not disconnected.is_set() and not self.is_released() and client.is_connected:
+            while self._running and not disconnected.is_set() and not self.is_link_paused() and client.is_connected:
                 await asyncio.sleep(0.5)
             if not disconnected.is_set():
                 reason = "stopping" if not self._running else "released or link lost"

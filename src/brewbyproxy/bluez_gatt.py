@@ -441,6 +441,21 @@ class LineaMiniBluezServer:
             except Exception as exc:
                 log.error("Failed to re-register advertisement: %s", exc)
 
+    async def pause_bluetooth(self) -> None:
+        """Stops BLE advertising and disconnects any connected Linea Mini central immediately."""
+        await self.sync_advertising()
+        disconnected = await self._disconnect_stale_centrals()
+        if disconnected:
+            log.info(
+                "Bluetooth paused: disconnected Linea Mini central(s): %s",
+                ", ".join(disconnected),
+            )
+        if self._session.subscribed:
+            if self._notify_char is not None:
+                self._notify_char.stop_notify()
+            else:
+                self._handle_stop_notify()
+
     async def check_smart_standby_disconnect(self, now: Optional[float] = None) -> bool:
         """Drops a zombie Linea Mini link if the scale stays offline in Smart Standby."""
         ts = time.monotonic() if now is None else now

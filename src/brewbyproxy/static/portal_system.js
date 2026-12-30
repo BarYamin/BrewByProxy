@@ -104,6 +104,28 @@ async function toggleBleDebug(enabled) {
   poll();
 }
 
+async function toggleBluetoothEnabled(enabled) {
+  const chk = document.getElementById('btEnabledCheck');
+  if (chk) chk.disabled = true;
+  try {
+    const r = await fetch('/api/config', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ bluetooth_enabled: enabled })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      toast(d.error || 'Could not update Bluetooth state');
+    } else {
+      toast(d.bluetooth_enabled ? 'Bluetooth comms ON — BLE resumed' : 'Bluetooth comms OFF — BLE paused');
+    }
+  } catch (e) {
+    toast('Could not update Bluetooth state');
+  } finally {
+    if (chk) chk.disabled = false;
+    poll();
+  }
+}
+
 let authEnabledState = false;
 function syncAuthUi(enabled) {
   authEnabledState = !!enabled;

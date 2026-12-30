@@ -78,6 +78,11 @@ async def run_daemon(
         if "ble_debug" in saved
         else ble_debug
     )
+    effective_bt_enabled = (
+        bool(saved["bluetooth_enabled"])
+        if "bluetooth_enabled" in saved
+        else True
+    )
     effective_auto_shutdown = (
         bool(saved["auto_shutdown_on_standby"])
         if "auto_shutdown_on_standby" in saved
@@ -122,6 +127,7 @@ async def run_daemon(
     session = BridgeSession(shot_tracker=shot_tracker)
     session.keepalive_when_off = effective_keepalive
     session.ble_debug = effective_ble_debug
+    session.bluetooth_enabled = effective_bt_enabled
     session.auto_shutdown_on_standby = effective_auto_shutdown
     session.ready_chime_enabled = effective_ready_chime
     session.auto_compatible_mode = effective_auto_compatible_mode
@@ -200,6 +206,7 @@ async def run_daemon(
         hci_monitor=hci_monitor,
         scan_types=scale_registry.resolve_scan_types(scale_type_setting, scale_type),
     )
+    bookoo_client._bluetooth_enabled = effective_bt_enabled
     hci_monitor._bookoo_mac_getter = lambda: bookoo_client.bound_mac
     hci_monitor.scale_label = scale_driver.display_name
 
@@ -325,6 +332,7 @@ async def run_daemon(
                 "brew_by_time": bbt_ref,
                 "smart_flush_filter": session.smart_flush_filter,
                 "ble_debug": session.ble_debug,
+                "bluetooth_enabled": session.bluetooth_enabled,
                 "pairing_remaining_s": session.pairing_remaining_sec(),
             },
             "ota": ota.get_cached_status(),
@@ -353,6 +361,22 @@ async def run_daemon(
         _update_state(state_file, {"ble_debug": enabled})
         log.info("Verbose BLE packet logging %s", "ENABLED" if enabled else "DISABLED")
         return enabled
+
+    async def _set_bluetooth_enabled(enabled: bool) -> bool:
+        flag = bool(enabled)
+        session.bluetooth_enabled = flag
+        _update_state(state_file, {"bluetooth_enabled": flag})
+        if not flag:
+            session.stop_pairing()
+            await lm_server.pause_bluetooth()
+            await bookoo_client.set_bluetooth_enabled(False)
+            log.info("Bluetooth comms DISABLED via Web Portal (BLE advertising & scale connections paused)")
+        else:
+            await bookoo_client.set_bluetooth_enabled(True)
+            await lm_server.sync_advertising()
+            log.info("Bluetooth comms ENABLED via Web Portal (BLE advertising & scale connections resumed)")
+        web_server.notify_update()
+        return session.bluetooth_enabled
 
     async def _set_auto_shutdown(enabled: bool) -> bool:
         session.auto_shutdown_on_standby = enabled
@@ -463,6 +487,8 @@ async def run_daemon(
             log.info("Disabled Brew-by-Time because BBW reference shot history was cleared")
 
     async def _start_pairing() -> int:
+        if not session.bluetooth_enabled:
+            raise RuntimeError("Bluetooth comms are turned off (enable in System tab)")
         session.start_pairing(180.0)
         await lm_server.sync_advertising()
         return session.pairing_remaining_sec()
@@ -537,6 +563,7 @@ async def run_daemon(
             set_brew_by_time_sec=_set_brew_by_time_sec,
             set_brew_by_time_from_first_drop=_set_brew_by_time_from_first_drop,
             set_ble_debug=_set_ble_debug,
+            set_bluetooth_enabled=_set_bluetooth_enabled,
             start_pairing=_start_pairing,
             stop_pairing=_stop_pairing,
             clear_logs=log_buffer.clear,
