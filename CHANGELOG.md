@@ -4,10 +4,16 @@ All notable changes to **BrewByProxy** (formerly `bookoo-lm-pi`) are documented 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.0.4] - 2026-12-31
 
-### Changed
-- **Default BLE advertise name & strict `LMZ-XXXXXX` validation (`ble/acaia_protocol.py`, `ble/bluez_dbus.py`, `ble/bluez_gatt.py`, `web/server.py`, `main.py`, Web Portal):** Changed the default advertised BLE name from `LMZ-BREWBYPROXY` to `LMZ-BBPRXY` and strictly enforced the La Marzocco `LMZ-XXXXXX` format (exact `LMZ-` prefix followed by exactly 6 printable ASCII characters, 10 characters total) across the BLE GATT/advertisement layer, CLI `--name`, `POST /api/config`, and the Web Portal UI. Existing installs with legacy `ADVERTISE_NAME=LMZ-BREWBYPROXY` automatically migrate to `LMZ-BBPRXY` while preserving valid custom 10-character names (such as `LMZ-BOOKOO` or `LMZ-B00K00`).
+> [!WARNING]
+> **BREAKING CHANGE — Re-pairing required for stations using the previous `LMZ-BREWBYPROXY` default (or any non-`LMZ-XXXXXX` name):**
+> The default advertised BLE name has changed from `LMZ-BREWBYPROXY` to **`LMZ-BBPRXY`**, and BrewByProxy now strictly enforces the La Marzocco **`LMZ-XXXXXX`** format (exact `LMZ-` prefix + 6 printable ASCII characters, 10 characters total).
+> - **Affected setups:** Existing coffee stations paired with `LMZ-BREWBYPROXY` (the v2.0.0–v2.0.3 default) or any custom name shorter/longer than 10 characters will automatically migrate to **`LMZ-BBPRXY`** on upgrade and **must be re-paired** once in the La Marzocco app (*Scale → Pair Scale → `LMZ-BBPRXY`*).
+> - **Unaffected setups:** Migrated or custom setups already using a valid 10-character `LMZ-XXXXXX` name (such as `LMZ-BOOKOO` or `LMZ-B00K00`) are preserved automatically with no re-pairing needed.
+
+### Breaking Changes
+- **Default BLE name changed to `LMZ-BBPRXY` & strict `LMZ-XXXXXX` format enforced (`ble/acaia_protocol.py`, `ble/bluez_dbus.py`, `ble/bluez_gatt.py`, `web/server.py`, `main.py`, Web Portal):** Enforces the exact 10-character La Marzocco `LMZ-XXXXXX` format (`LMZ-` + 6 printable ASCII characters) across BLE GATT/advertising, CLI `--name`, `POST /api/config` (`400 Bad Request` on invalid names), and the Web Portal UI. Existing `/etc/default/brewbyproxy` files with `ADVERTISE_NAME=LMZ-BREWBYPROXY` automatically migrate to `LMZ-BBPRXY` on upgrade, and any invalid legacy name in `state.json` or env logs a warning and falls back to `LMZ-BBPRXY`.
 
 ## [2.0.3] - 2026-12-30
 
