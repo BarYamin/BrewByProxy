@@ -169,7 +169,7 @@ def _build_demo_status(shots: list[dict]) -> dict:
             "stream_hz": 20,
             "lm_bbw": True,
             "notify_transport": "direct_fd",
-            "advertise_name": "LMZ-BREWBYPROXY",
+            "advertise_name": "LMZ-BBPRXY",
             "static_mac": "B8:27:EB:11:22:33",
             "timer_s": 28.5,
             "timer_running": False,
@@ -206,7 +206,7 @@ def _build_demo_status(shots: list[dict]) -> dict:
         "active_shot": None,
         "last_shot": last_shot,
         "logs": [
-            "08:10:02 [INFO] BrewByProxy running (adapter=hci0, name=LMZ-BREWBYPROXY, scale=BOOKOO)",
+            "08:10:02 [INFO] BrewByProxy running (adapter=hci0, name=LMZ-BBPRXY, scale=BOOKOO)",
             "08:10:02 [INFO] Avahi mDNS active: _http._tcp 'BrewByProxy' + brewbyproxy.local -> 192.168.0.122:80",
             "08:12:41 [INFO] BOOKOO connected & streaming weight (AA:BB:CC:11:22:33)",
             "08:12:41 [INFO] BOOKOO 0xFF12 FW_INFO: model=mini, version=1.5.1 · MODE: Timing",

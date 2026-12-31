@@ -41,13 +41,24 @@ async function toggleBbtFirstDrop(enabled) {
   poll();
 }
 
+const ADV_NAME_RE = /^LMZ-[\x20-\x7E]{6}$/;
+
 async function saveName() {
   const name = advInput.value.trim();
+  if (!ADV_NAME_RE.test(name)) {
+    toast("Name must match 'LMZ-XXXXXX' (exactly 6 ASCII characters after 'LMZ-')");
+    advInput.focus();
+    return;
+  }
   const r = await fetch('/api/config', {
     method: 'POST', headers: {'Content-Type':'application/json'},
     body: JSON.stringify({ advertise_name: name })
   });
   const d = await r.json();
+  if (!r.ok) {
+    toast(d.error || 'Failed to save advertise name');
+    return;
+  }
   nameDirty = false;
   advInput.value = d.advertise_name;
   toast(`Saved name: ${d.advertise_name}`);

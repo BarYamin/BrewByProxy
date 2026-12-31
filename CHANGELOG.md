@@ -4,6 +4,11 @@ All notable changes to **BrewByProxy** (formerly `bookoo-lm-pi`) are documented 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- **Default BLE advertise name & strict `LMZ-XXXXXX` validation (`ble/acaia_protocol.py`, `ble/bluez_dbus.py`, `ble/bluez_gatt.py`, `web/server.py`, `main.py`, Web Portal):** Changed the default advertised BLE name from `LMZ-BREWBYPROXY` to `LMZ-BBPRXY` and strictly enforced the La Marzocco `LMZ-XXXXXX` format (exact `LMZ-` prefix followed by exactly 6 printable ASCII characters, 10 characters total) across the BLE GATT/advertisement layer, CLI `--name`, `POST /api/config`, and the Web Portal UI. Existing installs with legacy `ADVERTISE_NAME=LMZ-BREWBYPROXY` automatically migrate to `LMZ-BBPRXY` while preserving valid custom 10-character names (such as `LMZ-BOOKOO` or `LMZ-B00K00`).
+
 ## [2.0.3] - 2026-12-30
 
 ### Added

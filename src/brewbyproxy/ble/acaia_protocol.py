@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
+import re
 from typing import Union
 
 # Service 1: ISSC Air Patch (real Lunar 2021 / BM70)
@@ -28,9 +29,39 @@ DIS_SYSTEM_ID_UUID = "00002a23-0000-1000-8000-00805f9b34fb"
 DIS_REGULATORY_UUID = "00002a2a-0000-1000-8000-00805f9b34fb"
 
 # Advertisement identity
-DEFAULT_ADVERTISE_NAME = "LMZ-BREWBYPROXY"
+DEFAULT_ADVERTISE_NAME = "LMZ-BBPRXY"
+ADVERTISE_NAME_PREFIX = "LMZ-"
+ADVERTISE_NAME_SUFFIX_LEN = 6
+ADVERTISE_NAME_LEN = len(ADVERTISE_NAME_PREFIX) + ADVERTISE_NAME_SUFFIX_LEN
+ADVERTISE_NAME_RE = re.compile(r"\ALMZ-[\x20-\x7E]{6}\Z")
 ACAIA_MANUFACTURER_ID = 0x4242
 ACAIA_MANUFACTURER_DATA = b"01"  # 0x30, 0x31
+
+
+def validate_advertise_name(raw: object) -> str:
+    """Validates and normalizes a BLE advertise name to exact ``LMZ-XXXXXX`` format.
+
+    Requires the exact uppercase ``LMZ-`` prefix followed by 6 printable ASCII
+    characters (10 characters total, neither shorter nor longer).
+    """
+    if not isinstance(raw, str):
+        raise ValueError(
+            "Advertise name must match 'LMZ-XXXXXX' (prefix 'LMZ-' followed by exactly 6 printable ASCII characters)"
+        )
+    clean = raw.strip()
+    if not ADVERTISE_NAME_RE.fullmatch(clean):
+        raise ValueError(
+            "Advertise name must match 'LMZ-XXXXXX' (prefix 'LMZ-' followed by exactly 6 printable ASCII characters)"
+        )
+    return clean
+
+
+def normalize_advertise_name(raw: object, *, fallback: str = DEFAULT_ADVERTISE_NAME) -> str:
+    """Returns a validated ``LMZ-XXXXXX`` name or falls back to ``fallback``."""
+    try:
+        return validate_advertise_name(raw)
+    except ValueError:
+        return validate_advertise_name(fallback)
 
 HEADER1 = 0xEF
 HEADER2 = 0xDD

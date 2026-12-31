@@ -20,7 +20,7 @@
 ```mermaid
 flowchart LR
     BK["BLE Espresso Scale<br/>(BOOKOO · Felicita · Timemore · 10 Hz)"] <-->|"BLE Central<br/>Weight, Tare, Timer, Controls"| PI["Raspberry Pi Zero 2 W<br/>BrewByProxy (BlueZ)<br/>Static Public MAC"]
-    PI <-->|"BLE Peripheral (LMZ-BREWBYPROXY)<br/>20 Hz Direct-FD · 0x26 BBW"| LM["La Marzocco Linea Mini<br/>Brew-by-Weight Gateway"]
+    PI <-->|"BLE Peripheral (LMZ-BBPRXY)<br/>20 Hz Direct-FD · 0x26 BBW"| LM["La Marzocco Linea Mini<br/>Brew-by-Weight Gateway"]
     PI <-->|"HTTP :80"| WEB["5-Tab Web Portal<br/>http://brewbyproxy.local"]
     PI -->|"Local-Push SSE<br/>/api/events"| HA["Home Assistant<br/>Entities · Shot Card · Events"]
 ```
@@ -62,7 +62,7 @@ Served directly from the Raspberry Pi at **`http://brewbyproxy.local`** (zero cl
 ## Key Features
 
 ### La Marzocco Brew-by-Weight (BBW) Relay
-- **Permanent Static Public BLE MAC:** Unlike non-rooted phones that rotate their BLE MAC every ~15 minutes, Linux BlueZ advertises the Pi's hardware public MAC permanently (`Privacy = off`). Pair **`LMZ-BREWBYPROXY`** once in the La Marzocco app and your Linea Mini **auto-reconnects every morning out of standby**.
+- **Permanent Static Public BLE MAC:** Unlike non-rooted phones that rotate their BLE MAC every ~15 minutes, Linux BlueZ advertises the Pi's hardware public MAC permanently (`Privacy = off`). Pair **`LMZ-BBPRXY`** once in the La Marzocco app and your Linea Mini **auto-reconnects every morning out of standby**.
 - **Low-Latency 20 Hz Streaming:** Uses BlueZ `AcquireNotify` direct `SOCK_SEQPACKET` sockets (zero D-Bus per-packet overhead) to relay live weight at the Linea Mini's requested **20 Hz (50 ms)** cadence.
 - **Full Command Relay & Hardening:** Forwards Linea Mini **Tare** and **Timer Start / Stop / Reset** to your scale, skips redundant brew-start `TARE` writes when the scale is already stable at `±0.05 g` (zero extra beep or ADC settle delay after cup-settle auto-tare), suppresses duplicate mid-shot `TARE`/`START` retries, automatically resets the timer after short empty flushes, and stops fake ACKs if the physical scale drops offline.
 - **Smart Standby or 0.00 g Keepalive:** Choose whether the Pi keeps the Linea Mini connected with `0.00 g` keepalive while the scale is off (instant wake) or enters Smart Standby (only advertises while the scale is on).
@@ -72,7 +72,7 @@ Served directly from the Raspberry Pi at **`http://brewbyproxy.local`** (zero cl
 Zero external dependencies — served directly from the Pi in a mobile-friendly dark UI with a **compact header connection capsule** (scale battery bar + low-battery alert bolt, Linea Mini brew-drip indicator, and an expandable diagnostics drawer with 1-click **Copy** visible on every tab):
 - **`Live` tab:** Event-driven **10 Hz SSE Extraction Cockpit** (`/api/events?live=1`, pushing every scale reading within milliseconds whenever the scale is connected — while dosing, taring, or brewing) with large weight, flow rate (`g/s`), shot timer, battery %, live **Target Dose progress bar**, point-by-point **Weight & Flow SVG curve** placed right above the shot stats grid (`Live · Brewing` → `Live · Settling`), quick **Tare / Tare + Start / Power Off** buttons, and the **Last Shot & Dial-In** interactive card.
 - **`Scale` tab:** **Scan Scales** & pair/forget, **Scale Firmware Update** status (compact green `✓` when up to date, or update banner with release notes from BOOKOO's official Mini & Ultra endpoints), **Release scale (5 min)** (the button names the active scale; temporarily pauses bridge reconnect so the scale's official app can connect, e.g. BOOKOO N for firmware updates), and full `0xFF12` scale controls.
-- **`Brew` tab:** Brew automations, bridge advertised name (`LMZ-BREWBYPROXY`), static MAC readout, **Pairing / Test Mode (3m)**, and Keepalive/Smart Standby toggle.
+- **`Brew` tab:** Brew automations, bridge advertised name (`LMZ-BBPRXY`), static MAC readout, **Pairing / Test Mode (3m)**, and Keepalive/Smart Standby toggle.
 - **`Labs` tab:** Dedicated home for experimental features — **Brew-by-Time (BBT)**, **Smart Flush Filter**, **Platter triple-tap gesture**, and **Touch Guard (`0x10`)** on Mini `v1.5.1+` — with non-sticky, first-session `NEW` feature badges whenever an update introduces new options.
 - **`System` tab:** **Bluetooth Comms** pause/resume toggle (silences BLE scale connections & Linea Mini advertising while keeping the Web Portal online — handy when testing another bridge nearby), 1-click SHA-256 verified GitHub OTA updates (**Stable** / **Beta**) with a collapsible **"What's new"** changelog preview when an update is available, optional **Portal Access Lock** (salted PBKDF2-SHA256 password protection for shared Wi-Fi), scrubbed JSON **Diagnostics Export**, verbose BLE packet logging toggle, and live scrolling log viewer.
 
@@ -183,20 +183,20 @@ sudo journalctl -u brewbyproxy -f
 You should see:
 ```text
 Registered Lunar 2021 GATT services on /org/bluez/hci0 (Static Public MAC: XX:XX:XX:XX:XX:XX)
-Advertising 'LMZ-BREWBYPROXY' (...) — ready for Linea Mini
+Advertising 'LMZ-BBPRXY' (...) — ready for Linea Mini
 Web portal listening on http://0.0.0.0:80
 ```
 Press `Ctrl+C` to exit logs.
 
 ---
 
-## Step 4: Pair `LMZ-BREWBYPROXY` With Your Linea Mini (One-Time)
+## Step 4: Pair `LMZ-BBPRXY` With Your Linea Mini (One-Time)
 
 1. Place the Pi within ~2–3 m of your Linea Mini and wake the machine from standby.
 2. Open **`http://brewbyproxy.local`** (or `http://<PI_IP_ADDRESS>`).
-   - If you enabled Smart Standby, go to **Brew & Bridge → Pairing / Test Mode (3m)** so `LMZ-BREWBYPROXY` advertises during pairing.
+   - If you enabled Smart Standby, go to **Brew & Bridge → Pairing / Test Mode (3m)** so `LMZ-BBPRXY` advertises during pairing.
 3. Open the official **La Marzocco** app → **Coffee Station** → **Add / Pair Scale**.
-4. Select **`LMZ-BREWBYPROXY`** and complete pairing.
+4. Select **`LMZ-BBPRXY`** and complete pairing.
 5. Enable **Brew-by-Weight** and configure your target dose (e.g. `36.0 g` on Dose 1 or Dose 2).
 
 ---
@@ -214,7 +214,7 @@ Press `Ctrl+C` to exit logs.
 
 ## Step 6: Daily Routine
 
-1. Wake your **Linea Mini** out of standby → it automatically reconnects to `LMZ-BREWBYPROXY` *(or `LMZ-BOOKOO` on migrated installs)*.
+1. Wake your **Linea Mini** out of standby → it automatically reconnects to `LMZ-BBPRXY` *(or `LMZ-BOOKOO` on migrated installs)*.
 2. Turn on your scale → the Pi connects within seconds (and chimes once when BBW is ready on supported scales).
 3. Set down your espresso glass → **Auto-Tare** settles and zeros the scale to `0.0 g` automatically.
 4. Pull the brew paddle → the Mini runs Brew-by-Weight, stops at your target dose, and the bridge logs your extraction curve & dial-in hints.
@@ -296,7 +296,7 @@ Edit and restart with `sudo systemctl restart brewbyproxy`:
 
 | Variable | Default | Description |
 |---|---|---|
-| `ADVERTISE_NAME` | `LMZ-BREWBYPROXY` | Advertised BLE name (max 20 chars; can also be changed in the portal; migrated installs preserve `LMZ-BOOKOO`) |
+| `ADVERTISE_NAME` | `LMZ-BBPRXY` | Advertised BLE name (strict format `LMZ-XXXXXX`: exact `LMZ-` prefix + 6 printable ASCII chars; can also be changed in the portal; migrated installs preserve `LMZ-BOOKOO`) |
 | `ADAPTER` | `hci0` | BlueZ HCI adapter |
 | `SCALE_TYPE` | `auto` | Scale driver: `auto` (bound scale type, or unpaired until paired via Web Portal), `bookoo`, `felicita`, or `timemore` |
 | `SCALE_MAC` | *(empty)* | Optional pinned scale MAC (`BOOKOO_MAC` also supported; leave empty to pair via Web Portal) |
@@ -354,7 +354,7 @@ By default, the Web Portal requires no login for zero-friction home use. If othe
 
 ## Troubleshooting
 
-- **La Marzocco app does not see `LMZ-BREWBYPROXY`:**
+- **La Marzocco app does not see `LMZ-BBPRXY`:**
   - Verify `sudo systemctl status bluetooth brewbyproxy` and `bluetoothctl show` (`Powered: yes`).
   - Advertising pauses while the Linea Mini is already connected — put the machine in standby or disconnect it to pair again.
   - If using Smart Standby, click **Pairing / Test Mode (3m)** in the **Brew & Bridge** tab.

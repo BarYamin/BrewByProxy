@@ -368,7 +368,7 @@ class GattApplication(ServiceInterface):
 
 
 class LmzAdvertisement(ServiceInterface):
-    """Exported org.bluez.LEAdvertisement1 broadcasting LMZ-BOOKOO + Mfg 0x4242 '01'."""
+    """Exported org.bluez.LEAdvertisement1 broadcasting LMZ-XXXXXX + Mfg 0x4242 '01'."""
 
     def __init__(
         self,
@@ -377,7 +377,7 @@ class LmzAdvertisement(ServiceInterface):
         on_released: Optional[Callable[[], None]] = None,
     ) -> None:
         super().__init__(LE_ADV_IFACE)
-        self._local_name = local_name[:20]
+        self._local_name = acaia.validate_advertise_name(local_name)
         self._include_service_uuid = include_service_uuid
         self._on_released = on_released
 
@@ -425,23 +425,14 @@ class FastLmzAdvertisement(LmzAdvertisement):
 def build_lmz_adv_payloads(local_name: str) -> tuple[bytes, bytes]:
     """Builds real La Marzocco Connected Scale / Lunar 2021 ADV_IND + SCAN_RSP bytes.
 
-    Primary ADV_IND (max 28 B so kernel TX Power 0x0A fits within the 31 B BLE limit):
+    Primary ADV_IND (21 B, so kernel TX Power 0x0A [3 B] fits well within the 31 B BLE limit):
       - Flags 0x06 (LE General Discoverable + BR/EDR Not Supported) [3 B]
-      - Complete Local Name (0x09), capped to 17 UTF-8 bytes        [<= 19 B]
-      - Manufacturer Specific Data 0x4242 '01' (0xFF)               [6 B]
+      - Complete Local Name (0x09), exact 10-byte 'LMZ-XXXXXX' ASCII [12 B]
+      - Manufacturer Specific Data 0x4242 '01' (0xFF)                [6 B]
     Scan Response SCAN_RSP (18 B):
       - Complete 128-bit Service UUID 49535343-fe7d-4ae5-8fa9-9fafd205e455 (LE)
     """
-    clean_name = (local_name.strip() or acaia.DEFAULT_ADVERTISE_NAME).encode("utf-8")[:17]
-    # Avoid splitting a multi-byte UTF-8 character at the 17-byte boundary
-    while clean_name:
-        try:
-            clean_name.decode("utf-8")
-            break
-        except UnicodeDecodeError:
-            clean_name = clean_name[:-1]
-    if not clean_name:
-        clean_name = acaia.DEFAULT_ADVERTISE_NAME.encode("utf-8")
+    clean_name = acaia.validate_advertise_name(local_name).encode("ascii")
 
     mfg_id = acaia.ACAIA_MANUFACTURER_ID.to_bytes(2, "little")
     mfg_body = mfg_id + acaia.ACAIA_MANUFACTURER_DATA

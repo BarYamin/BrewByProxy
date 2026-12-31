@@ -72,7 +72,7 @@ class LineaMiniBluezServer:
         smart_standby_disconnect_grace_sec: float = SMART_STANDBY_DISCONNECT_GRACE_SEC,
     ) -> None:
         self._session = session
-        self._advertise_name = advertise_name.strip()[:20] or acaia.DEFAULT_ADVERTISE_NAME
+        self._advertise_name = acaia.validate_advertise_name(advertise_name)
         self._adapter_path = f"/org/bluez/{adapter}"
         self._on_scale_tare = on_scale_tare or on_bookoo_tare
         self._on_scale_timer = on_scale_timer or on_bookoo_timer
@@ -128,7 +128,7 @@ class LineaMiniBluezServer:
         return self._notify_char.notify_transport
 
     async def set_advertise_name(self, new_name: str) -> str:
-        clean = new_name.strip()[:20] or acaia.DEFAULT_ADVERTISE_NAME
+        clean = acaia.validate_advertise_name(new_name)
         if clean == self._advertise_name:
             return clean
         self._advertise_name = clean

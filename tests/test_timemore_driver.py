@@ -148,7 +148,7 @@ def test_timemore_advertisement_matching_avoids_false_positives() -> None:
         *_adv("TIMEMORE SCALE", uuids=(timemore.LEGACY_WEIGHT_SERVICE_UUID,))
     )
     assert not timemore.is_timemore_advertisement(*_adv("TIMEMORE SCALE"))
-    assert not timemore.is_timemore_advertisement(*_adv("LMZ-BREWBYPROXY", uuids=(timemore.SERVICE_UUID,)))
+    assert not timemore.is_timemore_advertisement(*_adv("LMZ-BBPRXY", uuids=(timemore.SERVICE_UUID,)))
     assert not timemore.is_timemore_advertisement(*_adv("BOOKOO_SC 123456"))
     assert not timemore.is_timemore_advertisement(*_adv("FELICITA"))
 

@@ -66,8 +66,27 @@ async def run_daemon(
 ) -> None:
     started_at = time.monotonic()
     saved = _load_state(state_file)
-    saved_name = str(saved.get("advertise_name") or "").strip()[:20]
-    effective_name = saved_name or advertise_name
+    effective_name: str | None = None
+    saved_name_raw = saved.get("advertise_name")
+    if saved_name_raw is not None and str(saved_name_raw).strip():
+        try:
+            effective_name = acaia.validate_advertise_name(str(saved_name_raw))
+        except ValueError:
+            log.warning(
+                "Ignoring invalid saved advertise_name %r in %s (expected format 'LMZ-XXXXXX')",
+                saved_name_raw,
+                state_file,
+            )
+    if effective_name is None:
+        try:
+            effective_name = acaia.validate_advertise_name(advertise_name)
+        except ValueError:
+            log.warning(
+                "Configured advertise_name %r does not match 'LMZ-XXXXXX'; falling back to %r",
+                advertise_name,
+                acaia.DEFAULT_ADVERTISE_NAME,
+            )
+            effective_name = acaia.DEFAULT_ADVERTISE_NAME
     effective_keepalive = (
         bool(saved["keepalive_when_off"])
         if "keepalive_when_off" in saved
@@ -658,8 +677,8 @@ def cli() -> None:
     )
     parser.add_argument(
         "--name",
-        default=os.environ.get("ADVERTISE_NAME", acaia.DEFAULT_ADVERTISE_NAME),
-        help="BLE local name to advertise (default: LMZ-BREWBYPROXY)",
+        default=None,
+        help=f"BLE local name to advertise in 'LMZ-XXXXXX' format (default: {acaia.DEFAULT_ADVERTISE_NAME})",
     )
     parser.add_argument(
         "--adapter",
@@ -725,6 +744,14 @@ def cli() -> None:
         help="Enable debug logging",
     )
     args = parser.parse_args()
+    if args.name is not None:
+        try:
+            advertise_name = acaia.validate_advertise_name(args.name)
+        except ValueError as exc:
+            parser.error(str(exc))
+    else:
+        advertise_name = os.environ.get("ADVERTISE_NAME", acaia.DEFAULT_ADVERTISE_NAME)
+
     if args.shot_webhook_url:
         try:
             validate_url(args.shot_webhook_url)
@@ -740,7 +767,7 @@ def cli() -> None:
 
     asyncio.run(
         run_daemon(
-            advertise_name=args.name,
+            advertise_name=advertise_name,
             adapter=args.adapter,
             bookoo_mac=args.bookoo_mac,
             state_file=Path(args.state_file),

@@ -54,7 +54,7 @@
     <div class="row">
       <span class="dot" id="lmDot"></span>
       <div class="info">
-        <strong id="lmTitle">Linea Mini (LMZ-BREWBYPROXY)</strong>
+        <strong id="lmTitle">Linea Mini (LMZ-BBPRXY)</strong>
         <div class="sub" id="lmSub">Loading...</div>
       </div>
     </div>
@@ -294,9 +294,10 @@
       <h2>Bridge Identity &amp; Standby</h2>
       <div class="sub" style="margin-bottom:8px">Static Public BLE MAC: <strong id="staticMac" style="color:#fff">--</strong></div>
       <div class="inline">
-        <input type="text" id="advName" maxlength="20" placeholder="LMZ-BREWBYPROXY" />
+        <input type="text" id="advName" minlength="10" maxlength="10" pattern="LMZ-[ -~]{6}" placeholder="LMZ-BBPRXY" autocomplete="off" spellcheck="false" />
         <button class="primary" onclick="saveName()">Save</button>
       </div>
+      <div class="sub" style="margin-top:4px;margin-bottom:8px">Format: <code>LMZ-XXXXXX</code> (prefix <code>LMZ-</code> + exactly 6 ASCII characters)</div>
       <div class="actions">
         <button id="pairBtn" onclick="togglePairing()">Pairing / Test Mode (3m)</button>
       </div>

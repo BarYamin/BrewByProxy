@@ -145,9 +145,34 @@ def test_bluez_gatt_application_and_advertisement_schema() -> None:
     assert len(adv_ind) == 21
     assert scan_rsp == bytes.fromhex("110755e405d2af9fa98fe54a7dfe43535349")
 
-    # Long names must stay <= 28 bytes so kernel TX Power (3 B) fits in 31 B ADV_IND
-    long_adv, _ = build_lmz_adv_payloads("LMZ-VERYLONGSCALENAME123456")
-    assert len(long_adv) <= 28
+    # Default name and strict LMZ-XXXXXX validation (exact 6 printable ASCII chars after LMZ-)
+    assert acaia.DEFAULT_ADVERTISE_NAME == "LMZ-BBPRXY"
+    default_adv, _ = build_lmz_adv_payloads(acaia.DEFAULT_ADVERTISE_NAME)
+    assert len(default_adv) == 21
+    assert b"\x0b\x09LMZ-BBPRXY" in default_adv
+
+    for valid in ("LMZ-BBPRXY", "LMZ-123456", "LMZ-aB3_!@", "LMZ-A1 B23", "  LMZ-B00K00  "):
+        assert acaia.validate_advertise_name(valid) == valid.strip()
+
+    for invalid in (
+        "",
+        "LMZ-",
+        "LMZ-12345",          # too short (5)
+        "LMZ-1234567",        # too long (7)
+        "LMZ-BREWBYPROXY",    # legacy over-length name
+        "LMZ-12345 ",         # trailing space leaves only 5 chars
+        "lmz-BBPRXY",         # wrong prefix case
+        "LUNAR-1234",         # wrong prefix
+        "LMZ-12345é",         # non-ASCII
+        "LMZ-12\x00456",      # ASCII control char
+        "LMZ-12345\n",        # newline control char
+    ):
+        with pytest.raises(ValueError, match="LMZ-XXXXXX"):
+            acaia.validate_advertise_name(invalid)
+        with pytest.raises(ValueError, match="LMZ-XXXXXX"):
+            build_lmz_adv_payloads(invalid)
+        with pytest.raises(ValueError, match="LMZ-XXXXXX"):
+            LmzAdvertisement(local_name=invalid)
 
 
 def test_verbose_ble_logging_captures_unknown_and_aux_writes(caplog) -> None:
@@ -530,3 +555,22 @@ async def test_mgmt_cmd_keeps_stdin_open_falls_back_on_timeout_and_web_starts_fi
     # 3. main.run_daemon starts WebPortalServer before awaiting lm_server.start()
     src = inspect.getsource(main_mod.run_daemon)
     assert src.index("await web_server.start()") < src.index("await lm_server.start()")
+
+
+@pytest.mark.asyncio
+async def test_linea_mini_server_enforces_lmz_advertise_name_format() -> None:
+    from brewbyproxy.ble.bluez_gatt import LineaMiniBluezServer
+    from brewbyproxy.brew.state_machine import BridgeSession
+
+    srv = LineaMiniBluezServer(BridgeSession())
+    assert srv.advertise_name == "LMZ-BBPRXY"
+
+    assert await srv.set_advertise_name("  LMZ-A1_b2!  ") == "LMZ-A1_b2!"
+    assert srv.advertise_name == "LMZ-A1_b2!"
+
+    for invalid in ("", "LMZ-12345", "LMZ-1234567", "LMZ-BREWBYPROXY", "lmz-BBPRXY", "LMZ-12345é"):
+        with pytest.raises(ValueError, match="LMZ-XXXXXX"):
+            LineaMiniBluezServer(BridgeSession(), advertise_name=invalid)
+        with pytest.raises(ValueError, match="LMZ-XXXXXX"):
+            await srv.set_advertise_name(invalid)
+    assert srv.advertise_name == "LMZ-A1_b2!"

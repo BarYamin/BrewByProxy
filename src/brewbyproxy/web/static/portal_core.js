@@ -841,7 +841,7 @@ function applyStatus(d) {
 
     document.getElementById('staticMac').textContent = d.mini.static_mac || 'Unavailable';
     if (!nameDirty && document.activeElement !== advInput) {
-      advInput.value = d.mini.advertise_name || 'LMZ-BREWBYPROXY';
+      advInput.value = d.mini.advertise_name || 'LMZ-BBPRXY';
     }
 
     if (d.ota) {

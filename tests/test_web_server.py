@@ -177,15 +177,22 @@ async def test_web_portal_http_endpoints() -> None:
         code, body = await http_req(
             "POST",
             "/api/config",
-            {"advertise_name": "LMZ-MINI", "keepalive_when_off": True, "ble_debug": True},
+            {"advertise_name": "LMZ-MINI01", "keepalive_when_off": True, "ble_debug": True},
         )
         cfg = json.loads(body)
         assert (
             code == 200
-            and cfg["advertise_name"] == "LMZ-MINI"
+            and cfg["advertise_name"] == "LMZ-MINI01"
             and cfg["keepalive_when_off"] is True
             and cfg["ble_debug"] is True
         )
+
+        # Invalid advertise_name formats must be rejected with 400 Bad Request
+        for bad_name in ("", "LMZ-MINI", "LMZ-BREWBYPROXY", "lmz-BBPRXY", "LMZ-12345é", 1234567890):
+            code, body = await http_req("POST", "/api/config", {"advertise_name": bad_name})
+            assert code == 400, f"expected 400 for {bad_name!r}, got {code}"
+            assert "LMZ-XXXXXX" in json.loads(body)["error"]
+        assert state["advertise_name"] == "LMZ-MINI01"
 
         code, body = await http_req("POST", "/api/pairing/start")
         assert code == 200 and json.loads(body)["pairing_remaining_s"] == 180

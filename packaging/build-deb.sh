@@ -108,6 +108,11 @@ if [[ ! -f "${ENV_FILE}" && -f "${INSTALL_DIR}/brewbyproxy.env.example" ]]; then
   chmod 0644 "${ENV_FILE}"
 fi
 
+# Migrate legacy over-length default ADVERTISE_NAME=LMZ-BREWBYPROXY -> LMZ-BBPRXY (never touches custom names)
+if [[ -f "${ENV_FILE}" ]]; then
+  sed -i -E 's|^([[:space:]]*ADVERTISE_NAME[[:space:]]*=[[:space:]]*)LMZ-BREWBYPROXY([[:space:]]*)$|\1LMZ-BBPRXY\2|' "${ENV_FILE}"
+fi
+
 # Migrate legacy default hostname bookoo-bridge -> brewbyproxy (never touches custom hostnames)
 CURRENT_HOSTNAME="$(hostname 2>/dev/null || cat /etc/hostname 2>/dev/null || true)"
 if [[ "${CURRENT_HOSTNAME}" == "bookoo-bridge" ]]; then
@@ -187,7 +192,7 @@ if [[ -d /run/systemd/system ]]; then
   echo "============================================================"
   echo " BrewByProxy is installed and running!"
   echo " Static BLE MAC : ${BT_MAC:-check bluetoothctl show}"
-  echo " Advertise Name : LMZ-BREWBYPROXY (configurable in portal)"
+  echo " Advertise Name : LMZ-BBPRXY (configurable in portal, format LMZ-XXXXXX)"
   echo " Web Portal     : http://brewbyproxy.local"
   echo " Config file    : ${ENV_FILE}"
   echo " Live logs      : sudo journalctl -u brewbyproxy -f"
