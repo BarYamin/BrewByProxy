@@ -765,7 +765,7 @@ async def test_smart_standby_offline_bookoo_no_fake_acks_zombie_disconnect_and_d
     scan_pauses: list[int] = []
     srv = LineaMiniBluezServer(
         session=session,
-        advertise_name="LMZ-TEST",
+        advertise_name="LMZ-TEST01",
         on_mini_disconnected=lambda: scan_pauses.append(1),
         smart_standby_disconnect_grace_sec=5.0,
     )
