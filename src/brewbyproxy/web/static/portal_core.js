@@ -180,6 +180,9 @@ let uptimeAnchorMs = null;
 let ghBusy = '';
 const advInput = document.getElementById('advName');
 advInput.addEventListener('input', () => { nameDirty = true; });
+let advNameUnlocked = false;
+let lastAdvName = '';
+let lastDefaultAdvName = '';
 const standbyInput = document.getElementById('standbyInput');
 standbyInput.addEventListener('input', () => { standbyDirty = true; });
 const firstDropInput = document.getElementById('firstDropInput');
@@ -840,8 +843,21 @@ function applyStatus(d) {
     }
 
     document.getElementById('staticMac').textContent = d.mini.static_mac || 'Unavailable';
+    lastAdvName = d.mini.advertise_name || '';
+    lastDefaultAdvName = d.mini.default_advertise_name || '';
     if (!nameDirty && document.activeElement !== advInput) {
-      advInput.value = d.mini.advertise_name || 'LMZ-BBPRXY';
+      advInput.value = lastAdvName || lastDefaultAdvName || '';
+    }
+    const advDefaultPreview = document.getElementById('advDefaultPreview');
+    if (advDefaultPreview) {
+      advDefaultPreview.textContent = lastDefaultAdvName || 'LMZ-XXXXXX';
+    }
+    const advNameHint = document.getElementById('advNameHint');
+    if (advNameHint) {
+      const defLabel = lastDefaultAdvName || lastAdvName || 'LMZ-XXXXXX';
+      advNameHint.textContent = d.mini.advertise_name_is_custom
+        ? `Custom BLE name active (MAC default: ${defLabel}) — click Unlock to edit or reset.`
+        : `Locked to default MAC postfix (${defLabel}) for La Marzocco Coffee Station compatibility.`;
     }
 
     if (d.ota) {

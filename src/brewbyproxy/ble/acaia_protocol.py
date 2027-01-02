@@ -29,13 +29,39 @@ DIS_SYSTEM_ID_UUID = "00002a23-0000-1000-8000-00805f9b34fb"
 DIS_REGULATORY_UUID = "00002a2a-0000-1000-8000-00805f9b34fb"
 
 # Advertisement identity
-DEFAULT_ADVERTISE_NAME = "LMZ-BBPRXY"
+AUTO_ADVERTISE_NAME = "auto"
 ADVERTISE_NAME_PREFIX = "LMZ-"
 ADVERTISE_NAME_SUFFIX_LEN = 6
 ADVERTISE_NAME_LEN = len(ADVERTISE_NAME_PREFIX) + ADVERTISE_NAME_SUFFIX_LEN
 ADVERTISE_NAME_RE = re.compile(r"\ALMZ-[\x20-\x7E]{6}\Z")
+LEGACY_DEFAULT_ADVERTISE_NAMES = frozenset({"LMZ-BREWBYPROXY", "LMZ-BBPRXY"})
 ACAIA_MANUFACTURER_ID = 0x4242
 ACAIA_MANUFACTURER_DATA = b"01"  # 0x30, 0x31
+
+
+def _parse_mac_bytes(mac_address: str | None) -> bytes:
+    if mac_address:
+        parts = mac_address.strip().split(":")
+        if len(parts) == 6:
+            try:
+                return bytes(int(p, 16) for p in parts)
+            except ValueError:
+                pass
+    return bytes([0x34, 0x81, 0xF4, 0xB0, 0x0C, 0x00])
+
+
+def build_default_advertise_name(mac_address: str | None) -> str:
+    """Derives the real Lunar/LMZ BLE name ``LMZ-<MAC last 6 uppercase hex>``."""
+    b = _parse_mac_bytes(mac_address)
+    return f"{ADVERTISE_NAME_PREFIX}{b[3:].hex().upper()}"
+
+
+DEFAULT_ADVERTISE_NAME = build_default_advertise_name(None)
+
+
+def is_auto_advertise_name(raw: object) -> bool:
+    """Returns True when ``raw`` requests automatic MAC-postfix naming."""
+    return raw is None or (isinstance(raw, str) and raw.strip().lower() in ("", AUTO_ADVERTISE_NAME))
 
 
 def validate_advertise_name(raw: object) -> str:
@@ -167,17 +193,6 @@ IncomingCommand = Union[
     CmdChecksumError,
     CmdUnknown,
 ]
-
-
-def _parse_mac_bytes(mac_address: str | None) -> bytes:
-    if mac_address:
-        parts = mac_address.strip().split(":")
-        if len(parts) == 6:
-            try:
-                return bytes(int(p, 16) for p in parts)
-            except ValueError:
-                pass
-    return bytes([0x34, 0x81, 0xF4, 0xB0, 0x0C, 0x00])
 
 
 def build_system_id(mac_address: str | None) -> bytes:

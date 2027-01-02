@@ -54,7 +54,7 @@ async def test_web_portal_http_endpoints() -> None:
         return True
 
     async def fake_set_name(raw: str) -> str:
-        state["advertise_name"] = raw[:20] or "LMZ-BOOKOO"
+        state["advertise_name"] = "LMZ-112233" if raw == "auto" else (raw[:20] or "LMZ-BOOKOO")
         return str(state["advertise_name"])
 
     async def fake_set_keepalive(enabled: bool) -> bool:
@@ -158,6 +158,9 @@ async def test_web_portal_http_endpoints() -> None:
     try:
         code, html = await http_req("GET", "/")
         assert code == 200 and b"BOOKOO" in html and b"/api/status" in html
+        assert b'id="advName"' in html and b"disabled" in html
+        assert b'id="advUnlockBtn"' in html and b'id="advNameWarn"' in html
+        assert b"Coffee Station to disappear" in html
 
         code, body = await http_req("GET", "/api/status")
         assert code == 200
@@ -193,6 +196,11 @@ async def test_web_portal_http_endpoints() -> None:
             assert code == 400, f"expected 400 for {bad_name!r}, got {code}"
             assert "LMZ-XXXXXX" in json.loads(body)["error"]
         assert state["advertise_name"] == "LMZ-MINI01"
+
+        # Explicit "auto" resets to the MAC-postfix default
+        code, body = await http_req("POST", "/api/config", {"advertise_name": "auto"})
+        assert code == 200 and json.loads(body)["advertise_name"] == "LMZ-112233"
+        assert state["advertise_name"] == "LMZ-112233"
 
         code, body = await http_req("POST", "/api/pairing/start")
         assert code == 200 and json.loads(body)["pairing_remaining_s"] == 180

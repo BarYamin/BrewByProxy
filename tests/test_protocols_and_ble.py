@@ -145,13 +145,16 @@ def test_bluez_gatt_application_and_advertisement_schema() -> None:
     assert len(adv_ind) == 21
     assert scan_rsp == bytes.fromhex("110755e405d2af9fa98fe54a7dfe43535349")
 
-    # Default name and strict LMZ-XXXXXX validation (exact 6 printable ASCII chars after LMZ-)
-    assert acaia.DEFAULT_ADVERTISE_NAME == "LMZ-BBPRXY"
+    # Default MAC-postfix derivation and strict LMZ-XXXXXX validation (exact 6 printable ASCII chars after LMZ-)
+    assert acaia.build_default_advertise_name("B8:27:EB:11:22:33") == "LMZ-112233"
+    assert acaia.build_default_advertise_name("dc:a6:32:ab:cd:ef") == "LMZ-ABCDEF"
+    assert acaia.DEFAULT_ADVERTISE_NAME == "LMZ-B00C00"
+    assert acaia.build_default_advertise_name(None) == acaia.DEFAULT_ADVERTISE_NAME
     default_adv, _ = build_lmz_adv_payloads(acaia.DEFAULT_ADVERTISE_NAME)
     assert len(default_adv) == 21
-    assert b"\x0b\x09LMZ-BBPRXY" in default_adv
+    assert b"\x0b\x09LMZ-B00C00" in default_adv
 
-    for valid in ("LMZ-BBPRXY", "LMZ-123456", "LMZ-aB3_!@", "LMZ-A1 B23", "  LMZ-B00K00  "):
+    for valid in ("LMZ-112233", "LMZ-123456", "LMZ-aB3_!@", "LMZ-A1 B23", "  LMZ-B00K00  "):
         assert acaia.validate_advertise_name(valid) == valid.strip()
 
     for invalid in (
@@ -563,14 +566,27 @@ async def test_linea_mini_server_enforces_lmz_advertise_name_format() -> None:
     from brewbyproxy.brew.state_machine import BridgeSession
 
     srv = LineaMiniBluezServer(BridgeSession())
-    assert srv.advertise_name == "LMZ-BBPRXY"
+    assert srv.advertise_name == "LMZ-B00C00"
+    assert srv.advertise_name_is_custom is False
 
+    # Simulate resolved adapter MAC and resetting to auto MAC-postfix default
+    srv._adapter_mac = "B8:27:EB:11:22:33"
+    assert srv.default_advertise_name == "LMZ-112233"
+    assert await srv.set_advertise_name("auto") == "LMZ-112233"
+    assert srv.advertise_name == "LMZ-112233"
+    assert srv.advertise_name_is_custom is False
+
+    # Custom override marks custom=True; setting back to auto or MAC default clears custom flag
     assert await srv.set_advertise_name("  LMZ-A1_b2!  ") == "LMZ-A1_b2!"
     assert srv.advertise_name == "LMZ-A1_b2!"
+    assert srv.advertise_name_is_custom is True
 
-    for invalid in ("", "LMZ-12345", "LMZ-1234567", "LMZ-BREWBYPROXY", "lmz-BBPRXY", "LMZ-12345é"):
+    assert await srv.set_advertise_name("auto") == "LMZ-112233"
+    assert srv.advertise_name_is_custom is False
+
+    for invalid in ("LMZ-12345", "LMZ-1234567", "LMZ-BREWBYPROXY", "lmz-BBPRXY", "LMZ-12345é"):
         with pytest.raises(ValueError, match="LMZ-XXXXXX"):
             LineaMiniBluezServer(BridgeSession(), advertise_name=invalid)
         with pytest.raises(ValueError, match="LMZ-XXXXXX"):
             await srv.set_advertise_name(invalid)
-    assert srv.advertise_name == "LMZ-A1_b2!"
+    assert srv.advertise_name == "LMZ-112233"

@@ -43,7 +43,25 @@ async function toggleBbtFirstDrop(enabled) {
 
 const ADV_NAME_RE = /^LMZ-[\x20-\x7E]{6}$/;
 
+function toggleAdvNameLock(unlock) {
+  advNameUnlocked = typeof unlock === 'boolean' ? unlock : !advNameUnlocked;
+  advInput.disabled = !advNameUnlocked;
+  const unlockBtn = document.getElementById('advUnlockBtn');
+  const saveBtn = document.getElementById('advSaveBtn');
+  const warnBox = document.getElementById('advNameWarn');
+  if (unlockBtn) unlockBtn.style.display = advNameUnlocked ? 'none' : '';
+  if (saveBtn) saveBtn.style.display = advNameUnlocked ? '' : 'none';
+  if (warnBox) warnBox.style.display = advNameUnlocked ? 'block' : 'none';
+  if (advNameUnlocked) {
+    advInput.focus();
+  } else {
+    nameDirty = false;
+    advInput.value = lastAdvName || lastDefaultAdvName || '';
+  }
+}
+
 async function saveName() {
+  if (!advNameUnlocked) return;
   const name = advInput.value.trim();
   if (!ADV_NAME_RE.test(name)) {
     toast("Name must match 'LMZ-XXXXXX' (exactly 6 ASCII characters after 'LMZ-')");
@@ -59,9 +77,29 @@ async function saveName() {
     toast(d.error || 'Failed to save advertise name');
     return;
   }
+  lastAdvName = d.advertise_name;
   nameDirty = false;
   advInput.value = d.advertise_name;
+  toggleAdvNameLock(false);
   toast(`Saved name: ${d.advertise_name}`);
+  poll();
+}
+
+async function resetAdvName() {
+  const r = await fetch('/api/config', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ advertise_name: 'auto' })
+  });
+  const d = await r.json();
+  if (!r.ok) {
+    toast(d.error || 'Failed to reset advertise name');
+    return;
+  }
+  lastAdvName = d.advertise_name;
+  nameDirty = false;
+  advInput.value = d.advertise_name;
+  toggleAdvNameLock(false);
+  toast(`Reset to MAC default: ${d.advertise_name}`);
   poll();
 }
 

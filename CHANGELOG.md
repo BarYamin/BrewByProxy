@@ -4,6 +4,12 @@ All notable changes to **BrewByProxy** (formerly `bookoo-lm-pi`) are documented 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- **Default BLE name derived from Pi BLE MAC postfix (`LMZ-<MAC>`) (`ble/acaia_protocol.py`, `ble/bluez_gatt.py`, `main.py`, `packaging/build-deb.sh`):** Changed `ADVERTISE_NAME` default to `auto`, automatically deriving `LMZ-<last 6 uppercase hex digits of adapter MAC>` (matching real La Marzocco Connected Scales and Device Information Service `0x2A25`) instead of a hardcoded non-hex name. Automatically migrates legacy `LMZ-BREWBYPROXY` and `LMZ-BBPRXY` defaults to `auto` while preserving existing custom 10-character names (such as `LMZ-BOOKOO` or `LMZ-B00K00`).
+- **BLE name editing locked by default with disclaimer (Web Portal `Brew` tab):** Locked the advertised BLE name input by default behind an **Unlock** control that displays a disclaimer warning that custom non-MAC names may pair into a La Marzocco Coffee Station and later cause the Coffee Station to disappear from the app on its own, alongside a **Reset to MAC Default** (`POST /api/config {"advertise_name": "auto"}`) action.
+
 ## [2.0.4] - 2026-12-31
 
 > [!WARNING]

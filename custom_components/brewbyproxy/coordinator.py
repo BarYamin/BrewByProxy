@@ -416,7 +416,9 @@ class BrewByProxyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         data = self.data or {}
         mini = data.get("mini") or {}
         mac = self.static_mac
-        adv_name = str(mini.get("advertise_name") or "LMZ-BBPRXY")
+        mac_hex = (mac or "").replace(":", "").upper()
+        fallback_name = f"LMZ-{mac_hex[-6:]}" if len(mac_hex) >= 6 else "LMZ-Scale"
+        adv_name = str(mini.get("advertise_name") or fallback_name)
         version = str(data.get("version") or "")
         identifier = mac or self._entry.entry_id
         connections = {(CONNECTION_BLUETOOTH, mac)} if mac else set()

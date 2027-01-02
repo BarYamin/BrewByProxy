@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable, Optional
 
 from .. import __version__
-from ..ble.acaia_protocol import validate_advertise_name
+from ..ble.acaia_protocol import AUTO_ADVERTISE_NAME, validate_advertise_name
 from ..brew.shot_tracker import render_shot_svg, render_shots_csv
 from ..system.ota import OtaError
 from .auth import AuthError, PortalAuthManager
@@ -755,7 +755,10 @@ class WebPortalServer:
             if "advertise_name" in req:
                 raw_name = req.get("advertise_name")
                 try:
-                    clean_name = validate_advertise_name(raw_name)
+                    if isinstance(raw_name, str) and raw_name.strip().lower() == AUTO_ADVERTISE_NAME:
+                        clean_name = AUTO_ADVERTISE_NAME
+                    else:
+                        clean_name = validate_advertise_name(raw_name)
                     resp["advertise_name"] = await self._cb.set_advertise_name(clean_name)
                 except ValueError as exc:
                     return self._json_err("400 Bad Request", str(exc))

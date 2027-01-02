@@ -54,7 +54,7 @@
     <div class="row">
       <span class="dot" id="lmDot"></span>
       <div class="info">
-        <strong id="lmTitle">Linea Mini (LMZ-BBPRXY)</strong>
+        <strong id="lmTitle">Linea Mini (LMZ-XXXXXX)</strong>
         <div class="sub" id="lmSub">Loading...</div>
       </div>
     </div>
@@ -294,10 +294,18 @@
       <h2>Bridge Identity &amp; Standby</h2>
       <div class="sub" style="margin-bottom:8px">Static Public BLE MAC: <strong id="staticMac" style="color:#fff">--</strong></div>
       <div class="inline">
-        <input type="text" id="advName" minlength="10" maxlength="10" pattern="LMZ-[ -~]{6}" placeholder="LMZ-BBPRXY" autocomplete="off" spellcheck="false" />
-        <button class="primary" onclick="saveName()">Save</button>
+        <input type="text" id="advName" minlength="10" maxlength="10" pattern="LMZ-[ -~]{6}" placeholder="LMZ-XXXXXX" autocomplete="off" spellcheck="false" disabled />
+        <button id="advUnlockBtn" type="button" onclick="toggleAdvNameLock(true)">Unlock</button>
+        <button id="advSaveBtn" class="primary" type="button" onclick="saveName()" style="display:none">Save</button>
       </div>
-      <div class="sub" style="margin-top:4px;margin-bottom:8px">Format: <code>LMZ-XXXXXX</code> (prefix <code>LMZ-</code> + exactly 6 ASCII characters)</div>
+      <div class="sub" id="advNameHint" style="margin-top:4px;margin-bottom:8px">Locked to default MAC postfix (<code>LMZ-&lt;MAC&gt;</code>) for La Marzocco Coffee Station compatibility.</div>
+      <div class="exp-box" id="advNameWarn" style="display:none;margin-top:6px;margin-bottom:8px">
+        <strong>Disclaimer:</strong> Changing the BLE name away from the default MAC postfix (<code id="advDefaultPreview">LMZ-XXXXXX</code>) may not work properly — the La Marzocco app may detect and pair the scale into a Coffee Station, only for the Coffee Station to disappear from the app on its own after a while. Format must remain <code>LMZ-XXXXXX</code> (exact prefix <code>LMZ-</code> + 6 ASCII characters).
+        <div class="actions" style="margin-top:8px;margin-bottom:0">
+          <button id="advResetBtn" type="button" onclick="resetAdvName()">Reset to MAC Default</button>
+          <button id="advLockBtn" type="button" onclick="toggleAdvNameLock(false)">Lock</button>
+        </div>
+      </div>
       <div class="actions">
         <button id="pairBtn" onclick="togglePairing()">Pairing / Test Mode (3m)</button>
       </div>

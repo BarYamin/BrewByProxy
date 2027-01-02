@@ -51,7 +51,7 @@ def _update_state(state_file: Path, updates: dict[str, Any]) -> None:
 
 
 async def run_daemon(
-    advertise_name: str,
+    advertise_name: str | None,
     adapter: str,
     bookoo_mac: str | None,
     state_file: Path,
@@ -68,25 +68,38 @@ async def run_daemon(
     saved = _load_state(state_file)
     effective_name: str | None = None
     saved_name_raw = saved.get("advertise_name")
-    if saved_name_raw is not None and str(saved_name_raw).strip():
-        try:
-            effective_name = acaia.validate_advertise_name(str(saved_name_raw))
-        except ValueError:
-            log.warning(
-                "Ignoring invalid saved advertise_name %r in %s (expected format 'LMZ-XXXXXX')",
-                saved_name_raw,
+    if not acaia.is_auto_advertise_name(saved_name_raw):
+        saved_str = str(saved_name_raw).strip()
+        if saved_str in acaia.LEGACY_DEFAULT_ADVERTISE_NAMES:
+            log.info(
+                "Migrating legacy default advertise_name %r in %s to automatic MAC postfix ('LMZ-<MAC>')",
+                saved_str,
                 state_file,
             )
-    if effective_name is None:
-        try:
-            effective_name = acaia.validate_advertise_name(advertise_name)
-        except ValueError:
-            log.warning(
-                "Configured advertise_name %r does not match 'LMZ-XXXXXX'; falling back to %r",
-                advertise_name,
-                acaia.DEFAULT_ADVERTISE_NAME,
+        else:
+            try:
+                effective_name = acaia.validate_advertise_name(saved_str)
+            except ValueError:
+                log.warning(
+                    "Ignoring invalid saved advertise_name %r in %s (expected format 'LMZ-XXXXXX')",
+                    saved_name_raw,
+                    state_file,
+                )
+    if effective_name is None and not acaia.is_auto_advertise_name(advertise_name):
+        cfg_str = str(advertise_name).strip()
+        if cfg_str in acaia.LEGACY_DEFAULT_ADVERTISE_NAMES:
+            log.info(
+                "Migrating legacy default advertise_name %r to automatic MAC postfix ('LMZ-<MAC>')",
+                cfg_str,
             )
-            effective_name = acaia.DEFAULT_ADVERTISE_NAME
+        else:
+            try:
+                effective_name = acaia.validate_advertise_name(cfg_str)
+            except ValueError:
+                log.warning(
+                    "Configured advertise_name %r does not match 'LMZ-XXXXXX'; using automatic MAC postfix ('LMZ-<MAC>')",
+                    advertise_name,
+                )
     effective_keepalive = (
         bool(saved["keepalive_when_off"])
         if "keepalive_when_off" in saved
@@ -333,6 +346,8 @@ async def run_daemon(
                 "stream_hz": int(1000 // max(1, session.effective_stream_interval_ms())),
                 "notify_transport": lm_server.notify_transport,
                 "advertise_name": lm_server.advertise_name,
+                "default_advertise_name": lm_server.default_advertise_name,
+                "advertise_name_is_custom": lm_server.advertise_name_is_custom,
                 "static_mac": lm_server.adapter_mac,
                 "timer_s": round(session.timer_elapsed_sec(), 1),
                 "timer_running": session.timer_running,
@@ -362,7 +377,10 @@ async def run_daemon(
 
     async def _set_name(raw_name: str) -> str:
         updated = await lm_server.set_advertise_name(raw_name)
-        _update_state(state_file, {"advertise_name": updated})
+        if not lm_server.advertise_name_is_custom:
+            _update_state(state_file, {"advertise_name": None})
+        else:
+            _update_state(state_file, {"advertise_name": updated})
         return updated
 
     async def _set_keepalive(enabled: bool) -> bool:
@@ -678,7 +696,7 @@ def cli() -> None:
     parser.add_argument(
         "--name",
         default=None,
-        help=f"BLE local name to advertise in 'LMZ-XXXXXX' format (default: {acaia.DEFAULT_ADVERTISE_NAME})",
+        help="BLE local name to advertise ('auto' = LMZ-<MAC postfix> [default], or exact 'LMZ-XXXXXX' format)",
     )
     parser.add_argument(
         "--adapter",
@@ -744,13 +762,17 @@ def cli() -> None:
         help="Enable debug logging",
     )
     args = parser.parse_args()
+    advertise_name: str | None
     if args.name is not None:
-        try:
-            advertise_name = acaia.validate_advertise_name(args.name)
-        except ValueError as exc:
-            parser.error(str(exc))
+        if acaia.is_auto_advertise_name(args.name):
+            advertise_name = None
+        else:
+            try:
+                advertise_name = acaia.validate_advertise_name(args.name)
+            except ValueError as exc:
+                parser.error(str(exc))
     else:
-        advertise_name = os.environ.get("ADVERTISE_NAME", acaia.DEFAULT_ADVERTISE_NAME)
+        advertise_name = os.environ.get("ADVERTISE_NAME") or None
 
     if args.shot_webhook_url:
         try:

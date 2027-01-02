@@ -58,7 +58,7 @@ class LineaMiniBluezServer:
     def __init__(
         self,
         session: BridgeSession,
-        advertise_name: str = acaia.DEFAULT_ADVERTISE_NAME,
+        advertise_name: Optional[str] = None,
         adapter: str = "hci0",
         on_scale_tare: Optional[Callable[[], Awaitable[None]]] = None,
         on_scale_timer: Optional[Callable[[acaia.TimerAction, bool], Awaitable[None]]] = None,
@@ -72,7 +72,12 @@ class LineaMiniBluezServer:
         smart_standby_disconnect_grace_sec: float = SMART_STANDBY_DISCONNECT_GRACE_SEC,
     ) -> None:
         self._session = session
-        self._advertise_name = acaia.validate_advertise_name(advertise_name)
+        self._advertise_name_auto = acaia.is_auto_advertise_name(advertise_name)
+        self._advertise_name = (
+            acaia.build_default_advertise_name(None)
+            if self._advertise_name_auto
+            else acaia.validate_advertise_name(advertise_name)
+        )
         self._adapter_path = f"/org/bluez/{adapter}"
         self._on_scale_tare = on_scale_tare or on_bookoo_tare
         self._on_scale_timer = on_scale_timer or on_bookoo_timer
@@ -114,6 +119,14 @@ class LineaMiniBluezServer:
         return self._advertise_name
 
     @property
+    def default_advertise_name(self) -> str:
+        return acaia.build_default_advertise_name(self._adapter_mac)
+
+    @property
+    def advertise_name_is_custom(self) -> bool:
+        return not self._advertise_name_auto
+
+    @property
     def adapter_mac(self) -> Optional[str]:
         return self._adapter_mac
 
@@ -128,7 +141,15 @@ class LineaMiniBluezServer:
         return self._notify_char.notify_transport
 
     async def set_advertise_name(self, new_name: str) -> str:
-        clean = acaia.validate_advertise_name(new_name)
+        if acaia.is_auto_advertise_name(new_name):
+            self._advertise_name_auto = True
+            clean = acaia.build_default_advertise_name(self._adapter_mac)
+        else:
+            clean = acaia.validate_advertise_name(new_name)
+            self._advertise_name_auto = (
+                self._adapter_mac is not None
+                and clean == acaia.build_default_advertise_name(self._adapter_mac)
+            )
         if clean == self._advertise_name:
             return clean
         self._advertise_name = clean
@@ -180,12 +201,19 @@ class LineaMiniBluezServer:
         self._adapter_props = adapter_props
         self._adv_mgr = adv_mgr
 
-        # Ensure adapter is powered and has friendly alias set to advertised name
+        # Read adapter MAC first so auto mode derives LMZ-<MAC postfix> before Alias/advertising
         await adapter_props.call_set(ADAPTER_IFACE, "Powered", Variant("b", True))
-        await adapter_props.call_set(ADAPTER_IFACE, "Alias", Variant("s", self._advertise_name))
         mac_var = await adapter_props.call_get(ADAPTER_IFACE, "Address")
         adapter_mac = str(mac_var.value) if mac_var else None
         self._adapter_mac = adapter_mac
+        if self._advertise_name_auto and adapter_mac:
+            self._advertise_name = acaia.build_default_advertise_name(adapter_mac)
+            log.info(
+                "Derived default BLE advertise name '%s' from adapter MAC %s",
+                self._advertise_name,
+                adapter_mac,
+            )
+        await adapter_props.call_set(ADAPTER_IFACE, "Alias", Variant("s", self._advertise_name))
 
         app, notify_char = build_lunar_gatt_app(
             session=self._session,

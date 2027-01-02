@@ -141,12 +141,13 @@ systemctl restart brewbyproxy.service
 
 sleep 2
 BT_MAC="$(bluetoothctl show 2>/dev/null | awk '/Controller /{print $2; exit}' || true)"
+MAC_SUFFIX="$(printf '%s' "${BT_MAC}" | tr -d ':' | tr '[:lower:]' '[:upper:]' | tail -c 6)"
 
 echo ""
 echo "============================================================"
 echo " BrewByProxy is installed and running!"
 echo " Static BLE MAC : ${BT_MAC:-check bluetoothctl show}"
-echo " Advertise Name : LMZ-BBPRXY (configurable in portal, format LMZ-XXXXXX)"
+echo " Advertise Name : LMZ-${MAC_SUFFIX:-XXXXXX} (default MAC postfix; locked in portal)"
 echo " Web Portal     : http://brewbyproxy.local"
 echo " Config file    : ${ENV_FILE}"
 echo " Live logs      : sudo journalctl -u brewbyproxy -f"
