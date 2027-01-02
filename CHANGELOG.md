@@ -6,8 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-### Changed
+> [!WARNING]
+> **BREAKING CHANGE — Re-pairing required for stations using the previous `LMZ-BREWBYPROXY` or `LMZ-BBPRXY` defaults:**
+> The default advertised BLE name is now derived automatically from your Raspberry Pi's static public BLE MAC address (**`LMZ-<last 6 hex digits>`**, e.g. `LMZ-112233`) to match real La Marzocco Connected Scales.
+> - **Why:** Custom non-MAC names can be detected and paired into a Coffee Station in the La Marzocco app, only for the Coffee Station to disappear from the app on its own shortly afterward.
+> - **Affected setups:** Stations using the legacy `LMZ-BREWBYPROXY` (v2.0.0–v2.0.3) or `LMZ-BBPRXY` (v2.0.4) defaults automatically migrate to `ADVERTISE_NAME=auto` (`LMZ-<MAC postfix>`) and **must be re-paired** once in the La Marzocco app (*Coffee Station → Add / Pair Scale → `LMZ-<MAC>`*).
+> - **Unaffected setups:** Existing custom 10-character names (such as `LMZ-BOOKOO` or `LMZ-B00K00`) are preserved automatically, though switching to the MAC-postfix default is recommended if you experience Coffee Station dropouts.
+
+### Breaking Changes
 - **Default BLE name derived from Pi BLE MAC postfix (`LMZ-<MAC>`) (`ble/acaia_protocol.py`, `ble/bluez_gatt.py`, `main.py`, `packaging/build-deb.sh`):** Changed `ADVERTISE_NAME` default to `auto`, automatically deriving `LMZ-<last 6 uppercase hex digits of adapter MAC>` (matching real La Marzocco Connected Scales and Device Information Service `0x2A25`) instead of a hardcoded non-hex name. Automatically migrates legacy `LMZ-BREWBYPROXY` and `LMZ-BBPRXY` defaults to `auto` while preserving existing custom 10-character names (such as `LMZ-BOOKOO` or `LMZ-B00K00`).
+
+### Changed
 - **BLE name editing locked by default with disclaimer (Web Portal `Brew` tab):** Locked the advertised BLE name input by default behind an **Unlock** control that displays a disclaimer warning that custom non-MAC names may pair into a La Marzocco Coffee Station and later cause the Coffee Station to disappear from the app on its own, alongside a **Reset to MAC Default** (`POST /api/config {"advertise_name": "auto"}`) action.
 
 ## [2.0.4] - 2026-12-31
